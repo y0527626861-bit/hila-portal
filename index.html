@@ -1521,13 +1521,11 @@
         });
         state.counselors.forEach(c => {
           const email = (c.email || '').toLowerCase();
-          batch.set(fbDb.collection('counselors').doc(c.id), { ...c, email }, { merge: true });
-          syncActivationDoc(batch, 'counselors', c, 'counselor');
+          fbDb.collection('counselors').doc(c.id).set({ ...c, email }, { merge: true }).catch(() => {});
         });
         state.branchAdmins.forEach(a => {
           const email = (a.email || '').toLowerCase();
-          batch.set(fbDb.collection('branchAdmins').doc(a.id), { ...a, email }, { merge: true });
-          syncActivationDoc(batch, 'branchAdmins', a, 'admin');
+          fbDb.collection('branchAdmins').doc(a.id).set({ ...a, email }, { merge: true }).catch(() => {});
         });
         state.subjects.forEach(sub => {
           const t = state.teachers.find(tr => tr.id === sub.teacherId);
@@ -1543,8 +1541,26 @@
             teacherUids: computeStudentTeacherUids(st),
             teacherEmails: computeStudentTeacherEmails(st)
           }, { merge: true });
-          syncActivationDoc(batch, 'students', st, 'student');
         });
+        // Sync activation codes separately so missing activation rule never blocks core data
+        const actBatch = fbDb.batch();
+        let hasAct = false;
+        [
+          ...state.teachers.map(x => ['teachers', x, 'teacher']),
+          ...state.counselors.map(x => ['counselors', x, 'counselor']),
+          ...state.branchAdmins.map(x => ['branchAdmins', x, 'admin']),
+          ...state.students.map(x => ['students', x, 'student'])
+        ].forEach(([col, item, roleName]) => {
+          const np = normalizePhone(item.phone);
+          const code = String(item.activationCode || '').trim();
+          if (np && code) {
+            hasAct = true;
+            syncActivationDoc(actBatch, col, item, roleName);
+          }
+        });
+        if (hasAct) {
+          actBatch.commit().catch(() => {});
+        }
       } else if (hasAuthRole('teacher')) {
         state.subjects.filter(s => s.teacherId === state.activeTeacherId).forEach(sub => {
           batch.set(fbDb.collection('subjects').doc(sub.id), sub, { merge: true });
@@ -1572,13 +1588,13 @@
       try {
         pendingActivationUser = null;
         const userEmail = (user.email || '').toLowerCase();
-        const userDoc = await fbDb.collection('users').doc(user.uid).get();
+        const userDoc = await fbDb.collection('users').doc(user.uid).get().catch(() => ({ exists: false }));
         let userData = userDoc.exists ? userDoc.data() : null;
 
-        const settingsSnap = await fbDb.collection('settings').doc('global').get();
+        const settingsSnap = await fbDb.collection('settings').doc('global').get().catch(() => ({ exists: false }));
         if (settingsSnap.exists) state.settings = settingsSnap.data();
 
-        const teachersSnap = await fbDb.collection('teachers').get();
+        const teachersSnap = await fbDb.collection('teachers').get().catch(() => ({ empty: true, docs: [] }));
         if (!teachersSnap.empty) state.teachers = teachersSnap.docs.map(d => d.data());
 
         let roles = Array.isArray(userData?.roles)
@@ -1596,9 +1612,9 @@
 
         // Check if user is a student already linked by uid/email
         if (!roles.length) {
-          let stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get();
+          let stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get().catch(() => ({ empty: true, docs: [] }));
           if (stCheck.empty && userEmail) {
-            stCheck = await fbDb.collection('students').where('email', '==', userEmail).get();
+            stCheck = await fbDb.collection('students').where('email', '==', userEmail).get().catch(() => ({ empty: true, docs: [] }));
           }
           if (!stCheck.empty) {
             roles = ['student'];
@@ -1629,18 +1645,19 @@
         };
 
         if (roles.includes('admin') || roles.includes('developer')) {
+          const emptySnap = { empty: true, docs: [] };
           const [subSnap, stSnap, cSnap, baSnap] = await Promise.all([
-            fbDb.collection('subjects').get(),
-            fbDb.collection('students').get(),
-            fbDb.collection('counselors').get(),
-            fbDb.collection('branchAdmins').get()
+            fbDb.collection('subjects').get().catch(() => emptySnap),
+            fbDb.collection('students').get().catch(() => emptySnap),
+            fbDb.collection('counselors').get().catch(() => emptySnap),
+            fbDb.collection('branchAdmins').get().catch(() => emptySnap)
           ]);
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
           if (!cSnap.empty) state.counselors = cSnap.docs.map(d => d.data());
           if (!baSnap.empty) state.branchAdmins = baSnap.docs.map(d => d.data());
-          if (stSnap.empty && subSnap.empty) {
-            await syncStateToFirestore();
+          if (stSnap.empty && subSnap.empty && state.students.length > 0) {
+            await syncStateToFirestore().catch(() => {});
           }
           state.currentRole = primaryRole === 'teacher' ? 'teacher' : 'admin';
         } else if (roles.includes('counselor')) {
@@ -2954,17 +2971,18 @@
     }
 
     function renderAdminUsers() {
-      const subTab = state.adminUsersSubTab || 'students';
+      const subTab = state.adminUsersSubTab || 'all';
       return `
         <div class="tabs" style="margin-bottom:14px;">
+          <button class="tab-btn ${subTab === 'all' ? 'active' : ''}" onclick="state.adminUsersSubTab='all';render();">📋 הכל (תלמידים ומורים)</button>
           <button class="tab-btn ${subTab === 'students' ? 'active' : ''}" onclick="state.adminUsersSubTab='students';render();">🎓 תלמידים (${state.students.length})</button>
           <button class="tab-btn ${subTab === 'teachers' ? 'active' : ''}" onclick="state.adminUsersSubTab='teachers';render();">👩‍🏫 מורים (${state.teachers.length})</button>
           <button class="tab-btn ${subTab === 'counselors' ? 'active' : ''}" onclick="state.adminUsersSubTab='counselors';render();">🧭 מדריכים (${state.counselors.length})</button>
           <button class="tab-btn ${subTab === 'branchAdmins' ? 'active' : ''}" onclick="state.adminUsersSubTab='branchAdmins';render();">🛡️ מנהלי סניף (${state.branchAdmins.length})</button>
         </div>
 
-        ${subTab === 'students' ? `
-          <section class="card" style="width:100%;">
+        ${(subTab === 'all' || subTab === 'students') ? `
+          <section class="card section-gap" style="width:100%;">
             <div class="card-header">
               <h2 class="card-title">🎓 רשימת תלמידים, קודי הפעלה ושיוכים</h2>
               <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('student')">+ תלמיד חדש</button>
@@ -3014,8 +3032,8 @@
           </section>
         ` : ''}
 
-        ${subTab === 'teachers' ? `
-          <section class="card" style="width:100%;">
+        ${(subTab === 'all' || subTab === 'teachers') ? `
+          <section class="card section-gap" style="width:100%;">
             <div class="card-header">
               <h2 class="card-title">👩‍🏫 רשימת מורים</h2>
               <button class="btn btn-teal btn-sm" onclick="openCreateUserModal('teacher')">+ מורה חדש</button>
@@ -4244,6 +4262,7 @@
 
     function renderActivationGate() {
       const email = pendingActivationUser?.email || '';
+      const uid = pendingActivationUser?.uid || '';
       return `
         <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
           <div class="card" style="max-width:460px;width:100%;padding:32px 28px;box-shadow:var(--shadow-lg);">
@@ -4266,6 +4285,12 @@
               </div>
               <button type="submit" class="btn btn-teal" style="width:100%;padding:12px;font-weight:700;">✓ אמת וקשר חשבון</button>
             </form>
+
+            ${uid ? `
+              <div style="margin-top:14px;padding:10px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--text-muted);text-align:center;">
+                אם אתה מנהל המערכת הראשון, הגדר ב-Firestore תחת <code>users/${uid}</code> שדה <code>role: "admin"</code>
+              </div>
+            ` : ''}
 
             <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;" onclick="logoutUser()">התנתק / החלף חשבון Google</button>
           </div>
