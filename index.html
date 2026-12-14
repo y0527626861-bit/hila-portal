@@ -1061,7 +1061,7 @@
         <nav class="role-switcher" aria-label="החלפת תפקיד">
           <button class="role-btn active" data-role="student" onclick="switchRole('student')">🎓 תצוגת תלמיד</button>
           <button class="role-btn" data-role="teacher" onclick="switchRole('teacher')">👩‍🏫 תצוגת מורה</button>
-          <button class="role-btn" data-role="counselor" onclick="switchRole('counselor')">🧭 תצוגת מדריך</button>
+          <button class="role-btn" data-role="counselor" onclick="switchRole('counselor')">🧭 תצוגת חינוך-טיפול</button>
           <button class="role-btn" data-role="admin" onclick="switchRole('admin')">🛡️ ניהול מערכת</button>
         </nav>
 
@@ -2413,7 +2413,7 @@
       if (!userObj) return;
       const waPhone = formatWaPhone(userObj.phone);
       if (!waPhone) return showToast('יש להזין מספר טלפון תקין כדי לשלוח הזמנה בוואטסאפ', 'error');
-      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'מדריך/ה', branchAdmin: 'מנהל/ת סניף' };
+      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'חינוך-טיפול', branchAdmin: 'מנהל/ת סניף' };
       const msg = buildInviteText(userObj, roleLabels[roleType] || 'משתמש');
       window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener noreferrer');
     }
@@ -2421,7 +2421,7 @@
     function copyInviteMessage(roleType, userId) {
       const userObj = findUserByRoleAndId(roleType, userId);
       if (!userObj) return;
-      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'מדריך/ה', branchAdmin: 'מנהל/ת סניף' };
+      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'חינוך-טיפול', branchAdmin: 'מנהל/ת סניף' };
       const msg = buildInviteText(userObj, roleLabels[roleType] || 'משתמש');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).then(() => {
@@ -2446,7 +2446,7 @@
     }
 
     function getCurrentAuthorMeta() {
-      const roleMap = { admin: 'מנהל סניף', developer: 'מפתח / אדמין', teacher: 'מורה', counselor: 'מדריך', student: 'תלמיד' };
+      const roleMap = { admin: 'מנהל סניף', developer: 'מפתח / אדמין', teacher: 'מורה', counselor: 'חינוך-טיפול', student: 'תלמיד' };
       const activeRole = currentAuthUser?.role || state.currentRole;
       const name = currentAuthUser?.name || (state.currentRole === 'teacher' ? getTeacherById(state.activeTeacherId)?.name : 'מנהל סניף');
       return {
@@ -2944,7 +2944,7 @@
         <section class="card section-gap">
           <div class="card-header" style="margin-bottom:0;">
             <div>
-              <h1 class="card-title" style="font-size:1.35rem;">🧭 אזור מדריך: כל תלמידי הסניף</h1>
+              <h1 class="card-title" style="font-size:1.35rem;">🧭 אזור חינוך-טיפול: כל תלמידי הסניף</h1>
               <p style="color:var(--text-muted);font-size:0.92rem;">צפייה בהתקדמות הלימודית, נוכחות והתראות היעדרות, שליחת הודעות וואטסאפ ותיעוד הערות ותחושות (ללא שינוי ציונים/חומר מקצועי).</p>
             </div>
             <span class="badge badge-primary tabular">${state.students.length} תלמידים בסניף</span>
@@ -3013,7 +3013,7 @@
       modal.innerHTML = `
         <div class="modal-header">
           <div>
-            <div class="modal-title">🧭 כרטיס מדריך: ${st.name} ${renderAbsenceBadge(st)}</div>
+            <div class="modal-title">🧭 כרטיס חינוך-טיפול: ${st.name} ${renderAbsenceBadge(st)}</div>
             <div style="font-size:0.86rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <span>12 שנ״ל: <strong>${p12.pct}%</strong> | בגרויות: <strong>${pBag.pct}%</strong> | נקודות: <strong>${st.points || 0}</strong></span>
               ${renderPhoneWaButton(st)}
@@ -3089,7 +3089,7 @@
           </div>
           <div class="card stat-card">
             <div class="stat-label">צוות ותלמידים</div>
-            <div class="stat-val tabular" style="font-size:1.3rem;">${state.students.length} תלמידים · ${state.teachers.length} מורים · ${state.counselors.length} מדריכים</div>
+            <div class="stat-val tabular" style="font-size:1.3rem;">${state.students.length} תלמידים · ${state.teachers.length} מורים · ${state.counselors.length} חינוך-טיפול</div>
           </div>
           <div class="card stat-card">
             <div class="stat-label">סה״כ נקודות בקופה</div>
@@ -3188,7 +3188,7 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">💬 יומן הערות, רעיונות ותחושות מכל הצוות</h2>
-              <p style="font-size:0.88rem;color:var(--text-muted);">כאן מתנקזות כל ההערות שכתבו המורים והמדריכים על התלמידים בסניף.</p>
+              <p style="font-size:0.88rem;color:var(--text-muted);">כאן מתנקזות כל ההערות שכתבו המורים וצוות חינוך-טיפול על התלמידים בסניף.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <select class="context-select" onchange="state.notesFilterStudent=this.value;render();">
@@ -3230,7 +3230,7 @@
           <button class="tab-btn ${subTab === 'all' ? 'active' : ''}" onclick="state.adminUsersSubTab='all';render();">📋 הכל (תלמידים ומורים)</button>
           <button class="tab-btn ${subTab === 'students' ? 'active' : ''}" onclick="state.adminUsersSubTab='students';render();">🎓 תלמידים (${state.students.length})</button>
           <button class="tab-btn ${subTab === 'teachers' ? 'active' : ''}" onclick="state.adminUsersSubTab='teachers';render();">👩‍🏫 מורים (${state.teachers.length})</button>
-          <button class="tab-btn ${subTab === 'counselors' ? 'active' : ''}" onclick="state.adminUsersSubTab='counselors';render();">🧭 מדריכים (${state.counselors.length})</button>
+          <button class="tab-btn ${subTab === 'counselors' ? 'active' : ''}" onclick="state.adminUsersSubTab='counselors';render();">🧭 חינוך-טיפול (${state.counselors.length})</button>
           <button class="tab-btn ${subTab === 'branchAdmins' ? 'active' : ''}" onclick="state.adminUsersSubTab='branchAdmins';render();">🛡️ מנהלי סניף (${state.branchAdmins.length})</button>
         </div>
 
@@ -3338,14 +3338,14 @@
         ${subTab === 'counselors' ? `
           <section class="card" style="width:100%;">
             <div class="card-header">
-              <h2 class="card-title">🧭 רשימת מדריכים</h2>
-              <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('counselor')">+ מדריך חדש</button>
+              <h2 class="card-title">🧭 רשימת צוות חינוך-טיפול</h2>
+              <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('counselor')">+ איש/אשת חינוך-טיפול</button>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>שם המדריך/ה</th>
+                    <th>שם (חינוך-טיפול)</th>
                     <th>טלפון וקוד הפעלה</th>
                     <th>סטטוס חיבור</th>
                     <th>פעולות</th>
@@ -3353,7 +3353,7 @@
                 </thead>
                 <tbody>
                   ${state.counselors.length === 0 ? `
-                    <tr><td colspan="4" class="empty-state">עדיין לא הוגדרו מדריכים. לחץ על "+ מדריך חדש".</td></tr>
+                    <tr><td colspan="4" class="empty-state">עדיין לא הוגדר צוות חינוך-טיפול. לחץ על "+ איש/אשת חינוך-טיפול".</td></tr>
                   ` : state.counselors.map(c => `
                     <tr>
                       <td><strong>${c.name}</strong></td>
@@ -3365,7 +3365,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('counselor', '${c.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('counselor', '${c.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('counselor', '${c.id}')">🔀 תפקיד</button>
-                          <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('counselor', '${c.id}')" title="מחק מדריך">🗑️ מחק</button>
+                          <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('counselor', '${c.id}')" title="מחק איש/אשת חינוך-טיפול">🗑️ מחק</button>
                         </div>
                       </td>
                     </tr>
@@ -3422,7 +3422,7 @@
     async function deleteUserAccount(roleType, userId) {
       const userObj = findUserByRoleAndId(roleType, userId);
       if (!userObj) return;
-      const labelMap = { student: 'התלמיד/ה', teacher: 'המורה', counselor: 'המדריך/ה', branchAdmin: 'מנהל/ת הסניף' };
+      const labelMap = { student: 'התלמיד/ה', teacher: 'המורה', counselor: 'איש/אשת חינוך-טיפול', branchAdmin: 'מנהל/ת הסניף' };
       if (!confirm(`האם למחוק את ${labelMap[roleType] || 'המשתמש'} "${userObj.name}" לצמיתות?`)) {
         return;
       }
@@ -3475,7 +3475,7 @@
             <select class="form-select" id="changeRoleTarget">
               <option value="student" ${currentType === 'student' ? 'selected' : ''}>🎓 תלמיד</option>
               <option value="teacher" ${currentType === 'teacher' ? 'selected' : ''}>👩‍🏫 מורה</option>
-              <option value="counselor" ${currentType === 'counselor' ? 'selected' : ''}>🧭 מדריך</option>
+              <option value="counselor" ${currentType === 'counselor' ? 'selected' : ''}>🧭 חינוך-טיפול</option>
               <option value="branchAdmin" ${currentType === 'branchAdmin' ? 'selected' : ''}>🛡️ מנהל סניף</option>
             </select>
           </div>
@@ -3553,7 +3553,7 @@
           <div>
             <div class="modal-title">📁 תיק תלמיד ומסמכים חסויים: ${st.name} ${renderAbsenceBadge(st)}</div>
             <div style="font-size:0.84rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span>🔒 תיק האבחונים גלוי למנהל הסניף בלבד (מוסתר מתלמידים, מורים ומדריכים)</span>
+              <span>🔒 תיק האבחונים גלוי למנהל הסניף בלבד (מוסתר מתלמידים, מורים וחינוך-טיפול)</span>
               ${renderPhoneWaButton(st)}
             </div>
           </div>
@@ -3740,7 +3740,7 @@
       const titles = {
         student: '+ יצירת תלמיד חדש',
         teacher: '+ יצירת מורה חדש',
-        counselor: '+ יצירת מדריך חדש',
+        counselor: '+ יצירת איש/אשת חינוך-טיפול',
         branchAdmin: '+ יצירת מנהל סניף חדש'
       };
       const modal = document.getElementById('modalBox');
