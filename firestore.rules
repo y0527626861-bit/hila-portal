@@ -113,6 +113,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || isAssignedTeacher(resource.data)
         || (isCounselor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes']))
+        || (isStudentOwner(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileCustom', 'uid', 'codeLocked']))
         || (isSignedIn() && resource.data.uid == '' && request.resource.data.uid == request.auth.uid);
 
       // Admin-only confidential documents & diagnostics vault

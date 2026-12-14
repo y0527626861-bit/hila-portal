@@ -1621,23 +1621,30 @@
         let profileId = userData?.profileId || '';
 
         if (!roles.length) {
-          const matchedTeacher = state.teachers.find(t => t.uid === user.uid && t.codeLocked);
+          const matchedTeacher = state.teachers.find(t => (userEmail && (t.email || '').toLowerCase() === userEmail) || t.uid === user.uid);
           if (matchedTeacher) {
             roles = ['teacher'];
             profileId = matchedTeacher.id;
           }
         }
 
-        // Only auto-enter if already linked by uid + codeLocked
+        // Check if user is a student already registered by uid or email
         if (!roles.length) {
-          const stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get().catch(() => ({ empty: true, docs: [] }));
-          if (!stCheck.empty && stCheck.docs[0].data()?.codeLocked) {
+          let stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get().catch(() => ({ empty: true, docs: [] }));
+          if (stCheck.empty && userEmail) {
+            stCheck = await fbDb.collection('students').where('email', '==', userEmail).get().catch(() => ({ empty: true, docs: [] }));
+          }
+          if (!stCheck.empty) {
             roles = ['student'];
             profileId = stCheck.docs[0].id;
+            const stData = stCheck.docs[0].data();
+            if (!stData.uid) {
+              fbDb.collection('students').doc(profileId).set({ uid: user.uid, codeLocked: true }, { merge: true }).catch(() => {});
+            }
           }
         }
 
-        // Unlinked first-time user -> always require phone + 4-digit activation code
+        // Unlinked first-time user (email not in system) -> require phone + 4-digit activation code
         if (!roles.length) {
           pendingActivationUser = user;
           currentAuthUser = null;
@@ -1982,9 +1989,197 @@
       render();
     }
 
-    // ==================== STUDENT VIEW (READ-ONLY) ====================
+    // ==================== STUDENT PROFILE CUSTOMIZATION ====================
+    const PROFILE_THEMES = [
+      { id: 'blue', name: 'כחול קלאסי', color: '#0f4c81', bg: 'linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%)' },
+      { id: 'teal', name: 'טורקיז רענן', color: '#0d9488', bg: 'linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%)' },
+      { id: 'purple', name: 'סגול ניאון', color: '#7c3aed', bg: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)' },
+      { id: 'orange', name: 'כתום אש', color: '#ea580c', bg: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' },
+      { id: 'green', name: 'ירוק אמרלד', color: '#16a34a', bg: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)' },
+      { id: 'pink', name: 'ורוד מג׳נטה', color: '#db2777', bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)' }
+    ];
+    const PROFILE_EMOJIS = ['🎓', '🚀', '🦁', '🔥', '⚡', '🎧', '🏀', '👑', '🌟', '🦊', '😎', '🧠'];
+    let draftProfileCustom = null;
+
+    function openStudentProfileModal(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const cur = st.profileCustom || {};
+      draftProfileCustom = {
+        nickname: cur.nickname || '',
+        avatarUrl: cur.avatarUrl || '',
+        avatarEmoji: cur.avatarEmoji || '🎓',
+        themeColor: cur.themeColor || '#0f4c81',
+        motto: cur.motto || '',
+        personalGoal: cur.personalGoal || ''
+      };
+      renderStudentProfileModalBody(st);
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function renderStudentProfileModalBody(st) {
+      const d = draftProfileCustom;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">🎨 עריכת הפרופיל שלי</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);">בחר/י תמונה, כינוי מצחיק או מגניב, צבע ומוטו אישי!</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:14px;background:var(--surface-muted);border-radius:var(--radius-md);border:1px solid var(--border);">
+            <div style="width:74px;height:74px;border-radius:50%;overflow:hidden;border:3px solid ${d.themeColor};background:#fff;display:flex;align-items:center;justify-content:center;font-size:2.2rem;flex-shrink:0;">
+              ${d.avatarUrl ? `<img src="${d.avatarUrl}" alt="תמונת פרופיל" style="width:100%;height:100%;object-fit:cover;" />` : d.avatarEmoji}
+            </div>
+            <div style="flex:1;min-width:200px;">
+              <div class="form-label" style="margin-bottom:6px;">תמונת פרופיל</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                  📷 העלה תמונה מהמכשיר
+                  <input type="file" accept="image/*" style="display:none;" onchange="handleProfileAvatarUpload(event, '${st.id}')" />
+                </label>
+                ${d.avatarUrl ? `<button type="button" class="btn btn-danger-soft btn-sm" onclick="clearProfileAvatar('${st.id}')">הסר תמונה</button>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">או בחר/י אווטאר אימוג׳י:</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${PROFILE_EMOJIS.map(em => `
+                <button type="button" class="btn btn-sm ${!d.avatarUrl && d.avatarEmoji === em ? 'btn-primary' : 'btn-outline'}" style="font-size:1.25rem;padding:6px 10px;" onclick="selectProfileEmoji('${em}', '${st.id}')">${em}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profNickname">כינוי / שם תצוגה (מצחיק או רציני — מה שבא לך!)</label>
+            <input type="text" class="form-input" id="profNickname" maxlength="32" value="${d.nickname.replace(/"/g, '&quot;')}" placeholder="למשל: מלך המתמטיקה / השועל המהיר" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">בחר/י צבע אישי לכרטיס שלך:</label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              ${PROFILE_THEMES.map(th => `
+                <button type="button" onclick="selectProfileColor('${th.color}', '${st.id}')" title="${th.name}"
+                  style="width:38px;height:38px;border-radius:50%;background:${th.color};border:${d.themeColor === th.color ? '3px solid #0f172a' : '2px solid #fff'};box-shadow:0 2px 6px rgba(0,0,0,0.18);cursor:pointer;transform:${d.themeColor === th.color ? 'scale(1.12)' : 'scale(1)'};">
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profMotto">משפט / מוטו אישי</label>
+            <input type="text" class="form-input" id="profMotto" maxlength="80" value="${d.motto.replace(/"/g, '&quot;')}" placeholder="למשל: צעד קטן כל יום מביא לתעודה!" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profGoal">היעד האישי שלי השנה</label>
+            <input type="text" class="form-input" id="profGoal" maxlength="80" value="${d.personalGoal.replace(/"/g, '&quot;')}" placeholder="למשל: לסיים בגרות במתמטיקה ולהגיע ל-500 נק׳" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="saveStudentProfile('${st.id}')">💾 שמור פרופיל</button>
+        </div>
+      `;
+    }
+
+    function syncDraftTextInputs() {
+      if (!draftProfileCustom) return;
+      const n = document.getElementById('profNickname');
+      const m = document.getElementById('profMotto');
+      const g = document.getElementById('profGoal');
+      if (n) draftProfileCustom.nickname = n.value;
+      if (m) draftProfileCustom.motto = m.value;
+      if (g) draftProfileCustom.personalGoal = g.value;
+    }
+
+    function selectProfileEmoji(em, studentId) {
+      syncDraftTextInputs();
+      draftProfileCustom.avatarUrl = '';
+      draftProfileCustom.avatarEmoji = em;
+      const st = getStudentById(studentId);
+      if (st) renderStudentProfileModalBody(st);
+    }
+
+    function selectProfileColor(color, studentId) {
+      syncDraftTextInputs();
+      draftProfileCustom.themeColor = color;
+      const st = getStudentById(studentId);
+      if (st) renderStudentProfileModalBody(st);
+    }
+
+    function clearProfileAvatar(studentId) {
+      syncDraftTextInputs();
+      draftProfileCustom.avatarUrl = '';
+      const st = getStudentById(studentId);
+      if (st) renderStudentProfileModalBody(st);
+    }
+
+    function handleProfileAvatarUpload(event, studentId) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      syncDraftTextInputs();
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const maxSide = 220;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          draftProfileCustom.avatarUrl = canvas.toDataURL('image/jpeg', 0.78);
+          const st = getStudentById(studentId);
+          if (st) renderStudentProfileModalBody(st);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveStudentProfile(studentId) {
+      const st = getStudentById(studentId);
+      if (!st || !draftProfileCustom) return;
+      syncDraftTextInputs();
+      st.profileCustom = {
+        nickname: (draftProfileCustom.nickname || '').trim(),
+        avatarUrl: draftProfileCustom.avatarUrl || '',
+        avatarEmoji: draftProfileCustom.avatarEmoji || '🎓',
+        themeColor: draftProfileCustom.themeColor || '#0f4c81',
+        motto: (draftProfileCustom.motto || '').trim(),
+        personalGoal: (draftProfileCustom.personalGoal || '').trim()
+      };
+      if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
+        try {
+          await fbDb.collection('students').doc(st.id).set({ profileCustom: st.profileCustom }, { merge: true });
+        } catch (err) {
+          console.warn('Profile save error:', err);
+          showToast('שגיאה בשמירת הפרופיל לענן', 'error');
+          return;
+        }
+      } else {
+        saveState();
+      }
+      closeModal();
+      render();
+      showToast('הפרופיל האישי שלך עודכן בהצלחה! 🎉', 'success');
+    }
+
+    // ==================== STUDENT VIEW (READ-ONLY PROGRESS + PERSONAL PROFILE) ====================
     function renderStudentView() {
       const student = getStudentById(state.activeStudentId) || state.students[0];
+      if (!student) {
+        return `<div class="card empty-state">לא נמצא פרופיל תלמיד משויך עדיין. פנה/י למורה או למנהל הסניף.</div>`;
+      }
+      const custom = student.profileCustom || {};
+      const themeObj = PROFILE_THEMES.find(t => t.color === custom.themeColor) || PROFILE_THEMES[0];
+      const displayName = custom.nickname ? `${custom.nickname}` : student.name;
       const p12 = calcTrackProgress(student, '12years');
       const pBag = calcTrackProgress(student, 'bagrut');
       const { next, eligible } = getNextRewardTier(student.points);
@@ -1998,13 +2193,27 @@
       const tabSubs = state.subjects.filter(s => s.track === state.studentTab && student.subjectIds.includes(s.id));
 
       return `
-        <section class="card student-hero">
+        <section class="card student-hero" style="background:${themeObj.bg};border-top:5px solid ${themeObj.color};">
           <div class="hero-top">
-            <div>
-              <h1 class="hero-title">שלום, ${student.name} 👋</h1>
-              <p class="hero-sub">כאן אפשר לעקוב אחר ההתקדמות שלך ב-12 שנות לימוד, בבגרויות ובצבירת הנקודות</p>
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+              <div style="width:74px;height:74px;border-radius:50%;overflow:hidden;border:3px solid ${themeObj.color};background:#fff;display:flex;align-items:center;justify-content:center;font-size:2.2rem;flex-shrink:0;box-shadow:var(--shadow-sm);">
+                ${custom.avatarUrl ? `<img src="${custom.avatarUrl}" alt="${student.name}" style="width:100%;height:100%;object-fit:cover;" />` : (custom.avatarEmoji || '🎓')}
+              </div>
+              <div>
+                <h1 class="hero-title" style="color:${themeObj.color};">
+                  שלום, ${displayName} 👋
+                  ${custom.nickname ? `<span style="font-size:0.9rem;font-weight:600;color:var(--text-muted);">(${student.name})</span>` : ''}
+                </h1>
+                <p class="hero-sub">
+                  ${custom.motto ? `💬 "${custom.motto}"` : 'כאן אפשר לעקוב אחר ההתקדמות שלך ב-12 שנות לימוד, בבגרויות ובצבירת הנקודות'}
+                </p>
+                ${custom.personalGoal ? `<div style="margin-top:6px;"><span class="badge" style="background:#fff;color:${themeObj.color};border:1px solid ${themeObj.color};">🎯 היעד שלי: ${custom.personalGoal}</span></div>` : ''}
+              </div>
             </div>
-            <span class="readonly-pill">🔒 פרופיל תלמיד (קריאה בלבד)</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-sm" style="background:${themeObj.color};color:#fff;" onclick="openStudentProfileModal('${student.id}')">🎨 עריכת פרופיל אישי</button>
+              <span class="readonly-pill">🔒 נתוני לימודים (קריאה בלבד)</span>
+            </div>
           </div>
 
           <div class="gauges-row">
