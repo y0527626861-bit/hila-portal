@@ -12,10 +12,27 @@ service cloud.firestore {
         : '';
     }
 
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(r) {
+      return userDocExists() && (
+        userData().role == r ||
+        (userData().roles != null && r in userData().roles)
+      );
+    }
+
     function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return hasRole('admin') || hasRole('developer');
+    }
+
+    function isCounselor() {
+      return hasRole('counselor');
     }
 
     function isStudentOwner(data) {
@@ -32,10 +49,24 @@ service cloud.firestore {
       );
     }
 
-    // Role definitions: users/{uid} -> { role: 'admin' | 'teacher' | 'student', name, profileId }
+    // Role definitions
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
-      allow write: if isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // One-time phone + 4-digit activation lookup (get only, no list)
+    match /activations/{actId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.claimed == false &&
+        request.resource.data.claimed == true &&
+        request.resource.data.claimedByUid == request.auth.uid
+      );
     }
 
     // Global settings (point rules & reward tiers)
@@ -44,10 +75,23 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Teachers directory
+    // Staff directories
     match /teachers/{teacherId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
+      allow update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /counselors/{counselorId} {
+      allow read: if isAdmin() || isCounselor();
+      allow write: if isAdmin();
+      allow update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /branchAdmins/{adminId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+      allow update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
     }
 
     // Subjects & syllabus
@@ -62,11 +106,19 @@ service cloud.firestore {
       );
     }
 
-    // Students (strict privacy: admin sees all, teacher sees assigned, student sees only self)
+    // Students (Admin: all, Counselor: read all + notes only, Teacher: assigned only, Student: self read only)
     match /students/{studentId} {
-      allow read: if isAdmin() || isAssignedTeacher(resource.data) || isStudentOwner(resource.data);
+      allow read: if isAdmin() || isCounselor() || isAssignedTeacher(resource.data) || isStudentOwner(resource.data);
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || isAssignedTeacher(resource.data);
+      allow update: if isAdmin()
+        || isAssignedTeacher(resource.data)
+        || (isCounselor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes']))
+        || (isSignedIn() && resource.data.uid == '' && request.resource.data.uid == request.auth.uid);
+
+      // Admin-only confidential documents & diagnostics vault
+      match /documents/{docId} {
+        allow read, write: if isAdmin();
+      }
     }
   }
 }

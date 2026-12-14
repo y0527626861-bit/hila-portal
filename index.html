@@ -983,6 +983,64 @@
         max-width: none;
       }
     }
+
+    .btn-wa {
+      background: #16a34a;
+      color: #ffffff;
+      border: 1px solid #15803d;
+    }
+    .btn-wa:hover {
+      background: #15803d;
+    }
+    .wa-phone-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .wa-phone-btn:hover {
+      background: #bbf7d0;
+    }
+    .reward-tier-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .reward-tier-name {
+      flex: 1 1 280px;
+      min-width: 220px;
+      width: 100%;
+    }
+    .note-item {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .note-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
   </style>
 </head>
 <body>
@@ -1000,7 +1058,8 @@
         <nav class="role-switcher" aria-label="החלפת תפקיד">
           <button class="role-btn active" data-role="student" onclick="switchRole('student')">🎓 תצוגת תלמיד</button>
           <button class="role-btn" data-role="teacher" onclick="switchRole('teacher')">👩‍🏫 תצוגת מורה</button>
-          <button class="role-btn" data-role="admin" onclick="switchRole('admin')">🛡️ תצוגת מנהל</button>
+          <button class="role-btn" data-role="counselor" onclick="switchRole('counselor')">🧭 תצוגת מדריך</button>
+          <button class="role-btn" data-role="admin" onclick="switchRole('admin')">🛡️ ניהול מערכת</button>
         </nav>
 
         <div class="topbar-controls" id="topbarControls"></div>
@@ -1276,6 +1335,21 @@
       }
     }
 
+    const PORTAL_URL = 'https://y0527626861-bit.github.io/hila-portal/';
+    let pendingActivationUser = null;
+
+    function generateActivationCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function formatWaPhone(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('972')) return digits;
+      if (digits.startsWith('0')) return '972' + digits.slice(1);
+      return '972' + digits;
+    }
+
     function createEmptyState() {
       return {
         currentRole: 'student',
@@ -1283,6 +1357,9 @@
         activeTeacherId: '',
         studentTab: '12years',
         adminTab: 'overview',
+        adminUsersSubTab: 'students',
+        notesFilterStudent: '',
+        notesFilterAuthor: '',
         teacherSelectedSubjectId: '',
         settings: {
           attendancePoints: 10,
@@ -1295,9 +1372,65 @@
           ]
         },
         teachers: [],
+        counselors: [],
+        branchAdmins: [],
         subjects: [],
         students: []
       };
+    }
+
+    function ensureStateDefaults() {
+      if (!Array.isArray(state.teachers)) state.teachers = [];
+      if (!Array.isArray(state.counselors)) state.counselors = [];
+      if (!Array.isArray(state.branchAdmins)) state.branchAdmins = [];
+      if (!Array.isArray(state.subjects)) state.subjects = [];
+      if (!Array.isArray(state.students)) state.students = [];
+      if (!state.adminUsersSubTab) state.adminUsersSubTab = 'students';
+      state.teachers.forEach(t => {
+        if (!t.activationCode) t.activationCode = generateActivationCode();
+      });
+      state.counselors.forEach(c => {
+        if (!c.activationCode) c.activationCode = generateActivationCode();
+      });
+      state.branchAdmins.forEach(a => {
+        if (!a.activationCode) a.activationCode = generateActivationCode();
+      });
+      state.students.forEach(st => {
+        if (!st.activationCode) st.activationCode = generateActivationCode();
+        if (!Array.isArray(st.notes)) st.notes = [];
+        if (!Array.isArray(st.documents)) st.documents = [];
+        if (typeof st.consecutiveAbsences !== 'number') st.consecutiveAbsences = 0;
+        if (!Array.isArray(st.subjectIds)) st.subjectIds = [];
+        if (!st.progress) st.progress = {};
+      });
+    }
+
+    function ensureTeacherSelection() {
+      ensureStateDefaults();
+      if (!state.teachers.length) {
+        state.activeTeacherId = '';
+        state.teacherSelectedSubjectId = '';
+        return;
+      }
+      // Prefer logged-in teacher's own profileId when in teacher mode
+      if (currentAuthUser && currentAuthUser.profileId && state.teachers.some(t => t.id === currentAuthUser.profileId)) {
+        if (!state.activeTeacherId || currentAuthUser.role === 'teacher' || (currentAuthUser.roles && currentAuthUser.roles.includes('teacher') && !currentAuthUser.roles.includes('admin'))) {
+          state.activeTeacherId = currentAuthUser.profileId;
+        }
+      }
+      let activeTeacher = state.teachers.find(t => t.id === state.activeTeacherId);
+      const hasSubs = t => t && state.subjects.some(s => s.teacherId === t.id);
+      if (!activeTeacher || !hasSubs(activeTeacher)) {
+        const withSubs = state.teachers.find(hasSubs);
+        activeTeacher = withSubs || activeTeacher || state.teachers[0];
+      }
+      state.activeTeacherId = activeTeacher ? activeTeacher.id : '';
+      const mySubs = state.subjects.filter(s => s.teacherId === state.activeTeacherId);
+      if (!mySubs.length) {
+        state.teacherSelectedSubjectId = '';
+      } else if (!mySubs.some(s => s.id === state.teacherSelectedSubjectId)) {
+        state.teacherSelectedSubjectId = mySubs[0].id;
+      }
     }
 
     function loadState() {
@@ -1312,6 +1445,7 @@
     }
 
     let state = loadState();
+    ensureStateDefaults();
 
     function computeStudentTeacherUids(student) {
       const uids = new Set();
@@ -1349,16 +1483,51 @@
       }
     }
 
+    function hasAuthRole(roleName) {
+      if (!currentAuthUser) return false;
+      if (currentAuthUser.role === 'admin' || currentAuthUser.role === 'developer') {
+        if (roleName === 'admin') return true;
+      }
+      if (Array.isArray(currentAuthUser.roles)) {
+        if (currentAuthUser.roles.includes('developer')) return true;
+        if (currentAuthUser.roles.includes(roleName)) return true;
+      }
+      return currentAuthUser.role === roleName;
+    }
+
+    function syncActivationDoc(batch, colName, item, roleName) {
+      const np = normalizePhone(item.phone);
+      const code = String(item.activationCode || '').trim();
+      if (!np || !code) return;
+      batch.set(fbDb.collection('activations').doc(`${np}_${code}`), {
+        targetCollection: colName,
+        targetId: item.id,
+        role: roleName,
+        name: item.name || '',
+        claimed: !!item.codeLocked
+      }, { merge: true });
+    }
+
     async function syncStateToFirestore() {
       if (!fbDb || !currentAuthUser) return;
-      const role = currentAuthUser.role;
       const batch = fbDb.batch();
 
-      if (role === 'admin') {
+      if (hasAuthRole('admin')) {
         batch.set(fbDb.collection('settings').doc('global'), state.settings, { merge: true });
         state.teachers.forEach(t => {
-          const email = (t.email || (t.username && t.username.includes('@') ? t.username : `${t.username}@hila.local`)).toLowerCase();
+          const email = (t.email || (t.username && t.username.includes('@') ? t.username : `${t.username || t.id}@hila.local`)).toLowerCase();
           batch.set(fbDb.collection('teachers').doc(t.id), { ...t, email }, { merge: true });
+          syncActivationDoc(batch, 'teachers', t, 'teacher');
+        });
+        state.counselors.forEach(c => {
+          const email = (c.email || '').toLowerCase();
+          batch.set(fbDb.collection('counselors').doc(c.id), { ...c, email }, { merge: true });
+          syncActivationDoc(batch, 'counselors', c, 'counselor');
+        });
+        state.branchAdmins.forEach(a => {
+          const email = (a.email || '').toLowerCase();
+          batch.set(fbDb.collection('branchAdmins').doc(a.id), { ...a, email }, { merge: true });
+          syncActivationDoc(batch, 'branchAdmins', a, 'admin');
         });
         state.subjects.forEach(sub => {
           const t = state.teachers.find(tr => tr.id === sub.teacherId);
@@ -1366,23 +1535,32 @@
           batch.set(fbDb.collection('subjects').doc(sub.id), { ...sub, teacherUid: t?.uid || sub.teacherUid || '', teacherEmail }, { merge: true });
         });
         state.students.forEach(st => {
-          const email = (st.email || (st.username && st.username.includes('@') ? st.username : `${st.username}@hila.local`)).toLowerCase();
+          const email = (st.email || (st.username && st.username.includes('@') ? st.username : `${st.username || st.id}@hila.local`)).toLowerCase();
+          const { documents, ...studentWithoutDocs } = st;
           batch.set(fbDb.collection('students').doc(st.id), {
-            ...st,
+            ...studentWithoutDocs,
             email,
             teacherUids: computeStudentTeacherUids(st),
             teacherEmails: computeStudentTeacherEmails(st)
           }, { merge: true });
+          syncActivationDoc(batch, 'students', st, 'student');
         });
-      } else if (role === 'teacher') {
+      } else if (hasAuthRole('teacher')) {
         state.subjects.filter(s => s.teacherId === state.activeTeacherId).forEach(sub => {
           batch.set(fbDb.collection('subjects').doc(sub.id), sub, { merge: true });
         });
         state.students.filter(st => st.subjectIds.some(sid => getSubjectById(sid)?.teacherId === state.activeTeacherId)).forEach(st => {
+          const { documents, ...studentWithoutDocs } = st;
           batch.set(fbDb.collection('students').doc(st.id), {
-            ...st,
+            ...studentWithoutDocs,
             teacherUids: computeStudentTeacherUids(st),
             teacherEmails: computeStudentTeacherEmails(st)
+          }, { merge: true });
+        });
+      } else if (hasAuthRole('counselor')) {
+        state.students.forEach(st => {
+          batch.set(fbDb.collection('students').doc(st.id), {
+            notes: st.notes || []
           }, { merge: true });
         });
       }
@@ -1392,6 +1570,7 @@
     async function loadFromFirestore(user) {
       if (!fbDb || !user) return;
       try {
+        pendingActivationUser = null;
         const userEmail = (user.email || '').toLowerCase();
         const userDoc = await fbDb.collection('users').doc(user.uid).get();
         let userData = userDoc.exists ? userDoc.data() : null;
@@ -1402,41 +1581,77 @@
         const teachersSnap = await fbDb.collection('teachers').get();
         if (!teachersSnap.empty) state.teachers = teachersSnap.docs.map(d => d.data());
 
-        // Auto-detect role by email if user has no explicit users/{uid} doc yet
-        let role = userData?.role || '';
+        let roles = Array.isArray(userData?.roles)
+          ? [...userData.roles]
+          : (userData?.role ? [userData.role] : []);
         let profileId = userData?.profileId || '';
-        if (!role) {
+
+        if (!roles.length) {
           const matchedTeacher = state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid);
           if (matchedTeacher) {
-            role = 'teacher';
+            roles = ['teacher'];
             profileId = matchedTeacher.id;
-          } else {
-            role = 'student';
           }
         }
+
+        // Check if user is a student already linked by uid/email
+        if (!roles.length) {
+          let stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get();
+          if (stCheck.empty && userEmail) {
+            stCheck = await fbDb.collection('students').where('email', '==', userEmail).get();
+          }
+          if (!stCheck.empty) {
+            roles = ['student'];
+            profileId = stCheck.docs[0].id;
+          }
+        }
+
+        // Unlinked first-time user -> show activation screen (phone + 4-digit code)
+        if (!roles.length) {
+          pendingActivationUser = user;
+          currentAuthUser = null;
+          render();
+          return;
+        }
+
+        const primaryRole = userData?.defaultRole && roles.includes(userData.defaultRole)
+          ? userData.defaultRole
+          : (roles.includes('teacher') && roles.includes('admin') ? 'teacher' : roles[0]);
 
         currentAuthUser = {
           uid: user.uid,
           name: userData?.name || user.displayName || user.email,
           email: userEmail,
-          role,
+          role: primaryRole,
+          roles,
           profileId,
           mode: 'firebase'
         };
 
-        if (role === 'admin') {
+        if (roles.includes('admin') || roles.includes('developer')) {
+          const [subSnap, stSnap, cSnap, baSnap] = await Promise.all([
+            fbDb.collection('subjects').get(),
+            fbDb.collection('students').get(),
+            fbDb.collection('counselors').get(),
+            fbDb.collection('branchAdmins').get()
+          ]);
+          if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
+          if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
+          if (!cSnap.empty) state.counselors = cSnap.docs.map(d => d.data());
+          if (!baSnap.empty) state.branchAdmins = baSnap.docs.map(d => d.data());
+          if (stSnap.empty && subSnap.empty) {
+            await syncStateToFirestore();
+          }
+          state.currentRole = primaryRole === 'teacher' ? 'teacher' : 'admin';
+        } else if (roles.includes('counselor')) {
           const [subSnap, stSnap] = await Promise.all([
             fbDb.collection('subjects').get(),
             fbDb.collection('students').get()
           ]);
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
-          if (stSnap.empty && subSnap.empty) {
-            // First-time Admin login: seed initial data to Firestore automatically
-            await syncStateToFirestore();
-          }
-          state.currentRole = 'admin';
-        } else if (role === 'teacher') {
+          state.currentRole = 'counselor';
+        } else if (roles.includes('teacher')) {
           const subSnap = await fbDb.collection('subjects').get();
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           let stSnap = await fbDb.collection('students').where('teacherEmails', 'array-contains', userEmail).get();
@@ -1444,7 +1659,7 @@
             stSnap = await fbDb.collection('students').where('teacherUids', 'array-contains', user.uid).get();
           }
           state.students = stSnap.docs.map(d => d.data());
-          state.activeTeacherId = profileId || state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid)?.id || state.activeTeacherId;
+          state.activeTeacherId = profileId || state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid)?.id || '';
           state.currentRole = 'teacher';
         } else {
           let stSnap = await fbDb.collection('students').where('uid', '==', user.uid).get();
@@ -1459,6 +1674,9 @@
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           state.currentRole = 'student';
         }
+
+        ensureStateDefaults();
+        ensureTeacherSelection();
         render();
         showToast(`ברוך הבא, ${currentAuthUser.name}!`, 'success');
       } catch (err) {
@@ -1660,15 +1878,15 @@
     }
 
     function switchRole(role) {
-      if (currentAuthUser && currentAuthUser.mode === 'firebase' && currentAuthUser.role !== 'admin' && currentAuthUser.role !== role) {
-        return showToast('אין לך הרשאה לעבור לתפקיד אחר', 'error');
+      if (currentAuthUser && currentAuthUser.mode === 'firebase') {
+        const isDevOrAdmin = hasAuthRole('admin') || hasAuthRole('developer');
+        if (!isDevOrAdmin && !hasAuthRole(role)) {
+          return showToast('אין לך הרשאה לעבור לתפקיד אחר', 'error');
+        }
       }
       state.currentRole = role;
       if (role === 'teacher') {
-        const teacherSubs = state.subjects.filter(s => s.teacherId === state.activeTeacherId);
-        if (teacherSubs.length && !teacherSubs.some(s => s.id === state.teacherSelectedSubjectId)) {
-          state.teacherSelectedSubjectId = teacherSubs[0].id;
-        }
+        ensureTeacherSelection();
       }
       saveState();
       render();
@@ -1676,21 +1894,31 @@
 
     function renderTopbarControls() {
       const box = document.getElementById('topbarControls');
-      const roleLocked = currentAuthUser && currentAuthUser.mode === 'firebase' && currentAuthUser.role !== 'admin';
+      const isFb = currentAuthUser && currentAuthUser.mode === 'firebase';
+      const isFullAdmin = !isFb || hasAuthRole('admin') || hasAuthRole('developer');
+      const userRoles = currentAuthUser?.roles || (currentAuthUser?.role ? [currentAuthUser.role] : []);
+
       document.querySelectorAll('.role-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.role === state.currentRole);
-        btn.style.display = (roleLocked && btn.dataset.role !== currentAuthUser.role) ? 'none' : '';
+        const r = btn.dataset.role;
+        btn.classList.toggle('active', r === state.currentRole);
+        if (!isFb) {
+          btn.style.display = '';
+        } else if (hasAuthRole('developer') || (hasAuthRole('admin') && !userRoles.includes('teacher'))) {
+          btn.style.display = '';
+        } else {
+          btn.style.display = userRoles.includes(r) ? '' : 'none';
+        }
       });
 
       let selectorHtml = '';
-      if (!roleLocked) {
-        if (state.currentRole === 'student') {
+      if (isFullAdmin) {
+        if (state.currentRole === 'student' && state.students.length) {
           selectorHtml = `
             <select class="context-select" aria-label="בחירת תלמיד לתצוגה" onchange="state.activeStudentId=this.value;saveState();render();">
               ${state.students.map(s => `<option value="${s.id}" ${s.id === state.activeStudentId ? 'selected' : ''}>תלמיד: ${s.name}</option>`).join('')}
             </select>
           `;
-        } else if (state.currentRole === 'teacher') {
+        } else if (state.currentRole === 'teacher' && state.teachers.length) {
           selectorHtml = `
             <select class="context-select" aria-label="בחירת מורה לתצוגה" onchange="selectActiveTeacher(this.value)">
               ${state.teachers.map(t => `<option value="${t.id}" ${t.id === state.activeTeacherId ? 'selected' : ''}>מורה: ${t.name}</option>`).join('')}
@@ -1853,9 +2081,199 @@
       `;
     }
 
+    // ==================== WHATSAPP, INVITES, ABSENCE ALERT & NOTES HELPERS ====================
+    function renderAbsenceBadge(st) {
+      if ((st.consecutiveAbsences || 0) >= 5) {
+        return `<span class="badge badge-danger" style="font-weight:800;">🚨 נעדר לאחרונה (5+ שיעורים)</span>`;
+      }
+      return '';
+    }
+
+    function renderPhoneWaButton(st) {
+      if (!st || !st.phone) return '';
+      return `
+        <button type="button" class="wa-phone-btn tabular" onclick="openWaQuickMenu('${st.id}')" title="שלח וואטסאפ מהיר">
+          <span>💬</span>
+          <span>${st.phone}</span>
+        </button>
+      `;
+    }
+
+    function openWaQuickMenu(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const waPhone = formatWaPhone(st.phone);
+      if (!waPhone) return showToast('אין מספר טלפון תקין לתלמיד זה', 'error');
+
+      const firstName = (st.name || '').trim().split(/\s+/)[0] || st.name;
+      const { next, eligible } = getNextRewardTier(st.points || 0);
+      const missingPts = next ? Math.max(1, next.points - (st.points || 0)) : 0;
+
+      const msgAbsent = `מה קורה ${firstName} אחי? שמנו לב שלא הגעת לשיעור, מתי רואים אותך? מחכים לך! למעקב ההתקדמות שלך: ${PORTAL_URL}`;
+      const msgEncourage = next
+        ? `מה קורה ${firstName}? אלוף, חסרות לך רק ${missingPts} נקודות כדי להגיע לשובר הבא! כנס לראות: ${PORTAL_URL}`
+        : `מה קורה ${firstName}? אלוף! צברת כבר ${st.points || 0} נקודות ואתה זכאי לפרס (${eligible.length ? eligible[eligible.length - 1].name : 'שובר'})! כנס לראות: ${PORTAL_URL}`;
+
+      const urlAbsent = `https://wa.me/${waPhone}?text=${encodeURIComponent(msgAbsent)}`;
+      const urlEncourage = `https://wa.me/${waPhone}?text=${encodeURIComponent(msgEncourage)}`;
+      const urlEmpty = `https://wa.me/${waPhone}`;
+
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">💬 וואטסאפ מהיר: ${st.name}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);" class="tabular">${st.phone}</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <a href="${urlAbsent}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="justify-content:flex-start;text-align:right;height:auto;padding:12px 14px;" onclick="closeModal()">
+            <div>
+              <div style="font-weight:800;color:var(--danger);">1. לא הגיע לשיעור</div>
+              <div style="font-size:0.82rem;color:var(--text-muted);white-space:normal;">${msgAbsent}</div>
+            </div>
+          </a>
+          <a href="${urlEncourage}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="justify-content:flex-start;text-align:right;height:auto;padding:12px 14px;" onclick="closeModal()">
+            <div>
+              <div style="font-weight:800;color:var(--primary);">2. עידוד לפרס הבא</div>
+              <div style="font-size:0.82rem;color:var(--text-muted);white-space:normal;">${msgEncourage}</div>
+            </div>
+          </a>
+          <a href="${urlEmpty}" target="_blank" rel="noopener noreferrer" class="btn btn-wa" style="justify-content:center;" onclick="closeModal()">
+            3. פתיחת צ'אט ריק בוואטסאפ
+          </a>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">סגור</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function findUserByRoleAndId(roleType, userId) {
+      if (roleType === 'student') return getStudentById(userId);
+      if (roleType === 'teacher') return state.teachers.find(t => t.id === userId);
+      if (roleType === 'counselor') return state.counselors.find(c => c.id === userId);
+      if (roleType === 'branchAdmin') return state.branchAdmins.find(a => a.id === userId);
+      return null;
+    }
+
+    function buildInviteText(userObj, roleLabel) {
+      const code = userObj.activationCode || '----';
+      return `שלום ${userObj.name}! הוזמנת לפורטל היל״ה בתור ${roleLabel}.\nכניסה ראשונה עם חשבון Google בקישור:\n${PORTAL_URL}\nלאחר ההתחברות הזן טלפון: ${userObj.phone || '(הטלפון שלך)'} וקוד הפעלה: ${code}`;
+    }
+
+    function sendWaInvite(roleType, userId) {
+      const userObj = findUserByRoleAndId(roleType, userId);
+      if (!userObj) return;
+      const waPhone = formatWaPhone(userObj.phone);
+      if (!waPhone) return showToast('יש להזין מספר טלפון תקין כדי לשלוח הזמנה בוואטסאפ', 'error');
+      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'מדריך/ה', branchAdmin: 'מנהל/ת סניף' };
+      const msg = buildInviteText(userObj, roleLabels[roleType] || 'משתמש');
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener noreferrer');
+    }
+
+    function copyInviteMessage(roleType, userId) {
+      const userObj = findUserByRoleAndId(roleType, userId);
+      if (!userObj) return;
+      const roleLabels = { student: 'תלמיד/ה', teacher: 'מורה', counselor: 'מדריך/ה', branchAdmin: 'מנהל/ת סניף' };
+      const msg = buildInviteText(userObj, roleLabels[roleType] || 'משתמש');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(() => {
+          showToast('הודעת ההזמנה והקוד הועתקו ללוח!', 'success');
+        }).catch(() => {
+          prompt('העתק את ההודעה:', msg);
+        });
+      } else {
+        prompt('העתק את ההודעה:', msg);
+      }
+    }
+
+    function resetUserActivationCode(roleType, userId) {
+      const userObj = findUserByRoleAndId(roleType, userId);
+      if (!userObj) return;
+      userObj.activationCode = generateActivationCode();
+      userObj.codeLocked = false;
+      userObj.uid = '';
+      saveState();
+      render();
+      showToast(`נוצר קוד הפעלה חדש עבור ${userObj.name}: ${userObj.activationCode}`, 'success');
+    }
+
+    function getCurrentAuthorMeta() {
+      const roleMap = { admin: 'מנהל סניף', developer: 'מפתח / אדמין', teacher: 'מורה', counselor: 'מדריך', student: 'תלמיד' };
+      const activeRole = currentAuthUser?.role || state.currentRole;
+      const name = currentAuthUser?.name || (state.currentRole === 'teacher' ? getTeacherById(state.activeTeacherId)?.name : 'מנהל סניף');
+      return {
+        authorName: name || 'צוות היל״ה',
+        authorRole: roleMap[activeRole] || 'צוות'
+      };
+    }
+
+    function renderStudentNotesSection(studentId, subjectId = '') {
+      const st = getStudentById(studentId);
+      if (!st) return '';
+      const notes = Array.isArray(st.notes) ? st.notes : [];
+      const sorted = [...notes].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      return `
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+          <div style="font-weight:800;font-size:1rem;margin-bottom:8px;">💬 הערות, רעיונות ותחושות על התלמיד (צוות בלבד)</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <textarea class="form-input" id="newNoteText_${st.id}" rows="2" style="min-height:60px;flex:1;" placeholder="כתוב הערה, תחושה, רעיון או תצפית..."></textarea>
+            <button type="button" class="btn btn-primary" onclick="addStudentNote('${st.id}', '${subjectId}')">שמור הערה</button>
+          </div>
+          ${sorted.length === 0 ? `
+            <div style="font-size:0.86rem;color:var(--text-muted);padding:10px;background:var(--surface-muted);border-radius:var(--radius-sm);">עדיין אין הערות מתועדות על ${st.name}.</div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;">
+              ${sorted.map(n => `
+                <div class="note-item">
+                  <div class="note-meta">
+                    <span><strong>${n.authorName}</strong> · <span class="badge badge-neutral">${n.authorRole}</span></span>
+                    <span class="tabular">${new Date(n.createdAt).toLocaleString('he-IL')}</span>
+                  </div>
+                  <div style="font-size:0.9rem;white-space:pre-wrap;">${n.text}</div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function addStudentNote(studentId, subjectId = '') {
+      const st = getStudentById(studentId);
+      const el = document.getElementById(`newNoteText_${studentId}`);
+      const text = (el ? el.value : '').trim();
+      if (!st || !text) return showToast('נא לכתוב תוכן להערה', 'error');
+      if (!Array.isArray(st.notes)) st.notes = [];
+      const { authorName, authorRole } = getCurrentAuthorMeta();
+      st.notes.push({
+        id: 'n_' + Date.now(),
+        text,
+        authorName,
+        authorRole,
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+      render();
+      showToast('ההערה נשמרה ותועדה ביומן!', 'success');
+      if (subjectId) {
+        openTeacherStudentModal(studentId, subjectId);
+      } else if (document.getElementById('modalBackdrop').classList.contains('open')) {
+        openCounselorStudentModal(studentId);
+      }
+    }
+
     // ==================== TEACHER VIEW (SCOPED TO ASSIGNED STUDENTS/SUBJECTS) ====================
     function renderTeacherView() {
+      ensureTeacherSelection();
       const teacher = getTeacherById(state.activeTeacherId);
+      if (!teacher || !state.teachers.length) {
+        return `<div class="card empty-state">אין מורים רשומים במערכת עדיין. מנהל הסניף יכול להוסיף מורים ולייבא אקסל.</div>`;
+      }
       const mySubjects = state.subjects.filter(s => s.teacherId === teacher.id);
 
       if (!mySubjects.length) {
@@ -1894,7 +2312,7 @@
         <section class="card">
           <div class="card-header">
             <h2 class="card-title">⚡ מצב "סימון סוף שיעור" מהיר - ${selectedSub.name}</h2>
-            <span style="font-size:0.86rem;color:var(--text-muted);">סימון "נוכח" מזכה אוטומטית ב-${state.settings.attendancePoints} נק׳</span>
+            <span style="font-size:0.86rem;color:var(--text-muted);">סימון "נוכח" מזכה אוטומטית ב-${state.settings.attendancePoints} נק׳ ומאפס רצף היעדרויות</span>
           </div>
 
           ${assignedStudents.length === 0 ? `
@@ -1904,11 +2322,11 @@
               <table>
                 <thead>
                   <tr>
-                    <th>שם התלמיד/ה</th>
+                    <th>שם התלמיד/ה וטלפון</th>
                     <th>התקדמות במקצוע</th>
                     <th>יתרת נקודות</th>
                     <th>נוכחות בשיעור</th>
-                    <th>פעולות ומימוש פרס</th>
+                    <th>פעולות, הערות והזמנה</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1919,7 +2337,13 @@
                     const { eligible } = getNextRewardTier(st.points);
                     return `
                       <tr>
-                        <td><strong>${st.name}</strong></td>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <strong>${st.name}</strong>
+                            ${renderAbsenceBadge(st)}
+                          </div>
+                          <div style="margin-top:4px;">${renderPhoneWaButton(st)}</div>
+                        </td>
                         <td>
                           <div style="display:flex;align-items:center;gap:8px;">
                             <div class="progress-track progress-track-blue" style="width:90px;margin:0;">
@@ -1930,20 +2354,28 @@
                         </td>
                         <td><span class="badge badge-reward tabular">${st.points} נק׳</span></td>
                         <td>
-                          <button class="btn btn-sm ${isPresent ? 'btn-success' : 'btn-outline'}" onclick="toggleAttendance('${st.id}', '${selectedSub.id}')">
-                            ${isPresent ? '✓ נוכח (סומן)' : 'סמן נוכח (+' + state.settings.attendancePoints + ')'}
-                          </button>
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button class="btn btn-sm ${isPresent ? 'btn-success' : 'btn-outline'}" onclick="toggleAttendance('${st.id}', '${selectedSub.id}')">
+                              ${isPresent ? '✓ נוכח (סומן)' : 'סמן נוכח (+' + state.settings.attendancePoints + ')'}
+                            </button>
+                            <button class="btn btn-sm btn-danger-soft" onclick="markStudentAbsent('${st.id}')" title="סמן היעדרות (רצף נוכחי: ${st.consecutiveAbsences || 0})">
+                              ✗ נעדר (${st.consecutiveAbsences || 0})
+                            </button>
+                          </div>
                         </td>
                         <td>
-                          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
                             <button class="btn btn-primary btn-sm" onclick="openTeacherStudentModal('${st.id}', '${selectedSub.id}')">
-                              📝 כרטיס תלמיד וסימון חומר
+                              📝 כרטיס, חומר והערות
                             </button>
                             ${eligible.length ? `
                               <button class="btn btn-reward btn-sm" onclick="openRedeemModal('${st.id}')">
-                                🎁 סימון מימוש פרס
+                                🎁 מימוש פרס
                               </button>
                             ` : ''}
+                            <button class="btn btn-wa btn-sm" onclick="sendWaInvite('student', '${st.id}')" title="שלח הזמנה בוואטסאפ (קוד: ${st.activationCode})">📱 הזמנה</button>
+                            <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('student', '${st.id}')" title="העתק הודעת הזמנה">📋 העתק</button>
+                            <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('student', '${st.id}')" title="אפס חיבור / קוד חדש">🔄 קוד חדש</button>
                           </div>
                         </td>
                       </tr>
@@ -1972,10 +2404,24 @@
         st.points += pts;
         st.attendanceCount += 1;
         st.lastActivityDays = 0;
+        st.consecutiveAbsences = 0;
         showToast(`סומן נוכח עבור ${st.name}! נוספו +${pts} נקודות נוכחות`, 'success');
       }
       saveState();
       render();
+    }
+
+    function markStudentAbsent(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      st.consecutiveAbsences = (st.consecutiveAbsences || 0) + 1;
+      saveState();
+      render();
+      if (st.consecutiveAbsences >= 5) {
+        showToast(`התראה: ${st.name} נעדר ${st.consecutiveAbsences} שיעורים ברצף!`, 'error');
+      } else {
+        showToast(`נרשמה היעדרות עבור ${st.name} (רצף: ${st.consecutiveAbsences})`, 'warning');
+      }
     }
 
     function openTeacherStudentModal(studentId, subjectId) {
@@ -1988,8 +2434,11 @@
       modal.innerHTML = `
         <div class="modal-header">
           <div>
-            <div class="modal-title">כרטיס התקדמות: ${st.name}</div>
-            <div style="font-size:0.86rem;color:var(--text-muted);">מקצוע: ${sub.name} | יתרת נקודות: <strong class="tabular">${st.points}</strong></div>
+            <div class="modal-title">כרטיס התקדמות: ${st.name} ${renderAbsenceBadge(st)}</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span>מקצוע: ${sub.name} | יתרת נקודות: <strong class="tabular">${st.points}</strong></span>
+              ${renderPhoneWaButton(st)}
+            </div>
           </div>
           <button class="modal-close" onclick="closeModal()">✕</button>
         </div>
@@ -2019,6 +2468,7 @@
               `;
             }).join('')}
           </div>
+          ${renderStudentNotesSection(st.id, sub.id)}
         </div>
         <div class="modal-footer">
           ${eligible.length ? `<button class="btn btn-reward" onclick="closeModal();openRedeemModal('${st.id}')">🎁 סימון מימוש פרס</button>` : ''}
@@ -2218,19 +2668,121 @@
       showToast(`"${title}" נוסף לסילבוס ועודכן אצל כל התלמידים המשויכים`, 'success');
     }
 
+    // ==================== COUNSELOR VIEW (READ PROGRESS + FULL NOTES LOG + WHATSAPP) ====================
+    function renderCounselorView() {
+      return `
+        <section class="card section-gap">
+          <div class="card-header" style="margin-bottom:0;">
+            <div>
+              <h1 class="card-title" style="font-size:1.35rem;">🧭 אזור מדריך: כל תלמידי הסניף</h1>
+              <p style="color:var(--text-muted);font-size:0.92rem;">צפייה בהתקדמות הלימודית, נוכחות והתראות היעדרות, שליחת הודעות וואטסאפ ותיעוד הערות ותחושות (ללא שינוי ציונים/חומר מקצועי).</p>
+            </div>
+            <span class="badge badge-primary tabular">${state.students.length} תלמידים בסניף</span>
+          </div>
+        </section>
+
+        <section class="card">
+          ${state.students.length === 0 ? `
+            <div class="empty-state">אין תלמידים רשומים בסניף עדיין.</div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>תלמיד/ה וטלפון</th>
+                    <th>12 שנ״ל</th>
+                    <th>בגרויות</th>
+                    <th>נוכחות ונקודות</th>
+                    <th>הערות ותחושות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.students.map(st => {
+                    const p12 = calcTrackProgress(st, '12years').pct;
+                    const pBag = calcTrackProgress(st, 'bagrut').pct;
+                    const notesCnt = (st.notes || []).length;
+                    return `
+                      <tr>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <strong>${st.name}</strong>
+                            ${renderAbsenceBadge(st)}
+                          </div>
+                          <div style="margin-top:4px;">${renderPhoneWaButton(st)}</div>
+                        </td>
+                        <td class="tabular"><span class="badge badge-primary">${p12}%</span></td>
+                        <td class="tabular"><span class="badge badge-teal">${pBag}%</span></td>
+                        <td>
+                          <div class="tabular" style="font-size:0.86rem;">
+                            נוכחות: <strong>${st.attendanceCount || 0}</strong> · היעדרויות רצופות: <strong>${st.consecutiveAbsences || 0}</strong>
+                          </div>
+                          <span class="badge badge-reward tabular">${st.points || 0} נק׳</span>
+                        </td>
+                        <td>
+                          <button class="btn btn-primary btn-sm" onclick="openCounselorStudentModal('${st.id}')">
+                            💬 כרטיס והערות (${notesCnt})
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function openCounselorStudentModal(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const p12 = calcTrackProgress(st, '12years');
+      const pBag = calcTrackProgress(st, 'bagrut');
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">🧭 כרטיס מדריך: ${st.name} ${renderAbsenceBadge(st)}</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span>12 שנ״ל: <strong>${p12.pct}%</strong> | בגרויות: <strong>${pBag.pct}%</strong> | נקודות: <strong>${st.points || 0}</strong></span>
+              ${renderPhoneWaButton(st)}
+            </div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="margin-bottom:12px;">
+            <div class="form-label">מקצועות משויכים (צפייה בלבד):</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${(st.subjectIds || []).map(sid => {
+                const sub = getSubjectById(sid);
+                return sub ? `<span class="badge badge-neutral">${sub.name}</span>` : '';
+              }).join('') || '<span style="color:var(--text-muted);font-size:0.86rem;">אין מקצועות משויכים</span>'}
+            </div>
+          </div>
+          ${renderStudentNotesSection(st.id, '')}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="closeModal()">סגור</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
     // ==================== ADMIN VIEW ====================
     function renderAdminView() {
       const avg12 = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, '12years').pct, 0) / Math.max(1, state.students.length));
       const avgBag = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, 'bagrut').pct, 0) / Math.max(1, state.students.length));
       const totalPts = state.students.reduce((acc, s) => acc + s.points, 0);
-      const inactiveStudents = state.students.filter(s => s.lastActivityDays >= 10);
+      const inactiveStudents = state.students.filter(s => s.lastActivityDays >= 10 || (s.consecutiveAbsences || 0) >= 5);
 
       return `
         <section class="card section-gap" style="padding:18px 22px;">
           <div class="card-header" style="margin-bottom:0;">
             <div>
               <h1 class="card-title" style="font-size:1.35rem;">🛡️ ניהול סניף היל״ה (אדמין)</h1>
-              <p style="color:var(--text-muted);font-size:0.9rem;">דשבורד על-אזורי, ניהול משתמשים ושיוכים, הגדרות מנוע נקודות וייבוא/ייצוא אקסל</p>
+              <p style="color:var(--text-muted);font-size:0.9rem;">דשבורד על-אזורי, ניהול משתמשים והרשאות, יומן הערות, תיקי אבחונים וייבוא/ייצוא אקסל</p>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" onclick="downloadSampleXlsx()">📄 הורד קובץ לדוגמה (.xlsx)</button>
@@ -2243,11 +2795,13 @@
         <div class="tabs">
           <button class="tab-btn ${state.adminTab === 'overview' ? 'active' : ''}" onclick="state.adminTab='overview';saveState();render();">📊 דשבורד על-אזורי</button>
           <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ושיוכים</button>
+          <button class="tab-btn ${state.adminTab === 'notes' ? 'active' : ''}" onclick="state.adminTab='notes';saveState();render();">💬 יומן הערות ותחושות</button>
           <button class="tab-btn ${state.adminTab === 'points' ? 'active' : ''}" onclick="state.adminTab='points';saveState();render();">⚙️ מנוע נקודות ופרסים</button>
         </div>
 
         ${state.adminTab === 'overview' ? renderAdminOverview(avg12, avgBag, totalPts, inactiveStudents) : ''}
         ${state.adminTab === 'users' ? renderAdminUsers() : ''}
+        ${state.adminTab === 'notes' ? renderAdminNotesFeed() : ''}
         ${state.adminTab === 'points' ? renderAdminPointsEngine() : ''}
       `;
     }
@@ -2264,8 +2818,8 @@
             <div class="stat-val tabular" style="color:var(--teal);">${avgBag}%</div>
           </div>
           <div class="card stat-card">
-            <div class="stat-label">תלמידים / מורים פעילים</div>
-            <div class="stat-val tabular" style="font-size:1.45rem;">${state.students.length} תלמידים · ${state.teachers.length} מורים</div>
+            <div class="stat-label">צוות ותלמידים</div>
+            <div class="stat-val tabular" style="font-size:1.3rem;">${state.students.length} תלמידים · ${state.teachers.length} מורים · ${state.counselors.length} מדריכים</div>
           </div>
           <div class="card stat-card">
             <div class="stat-label">סה״כ נקודות בקופה</div>
@@ -2276,7 +2830,7 @@
         <div class="grid-2">
           <section class="card">
             <div class="card-header">
-              <h2 class="card-title">⚠️ התראות: תלמידים שלא התקדמו לאחרונה</h2>
+              <h2 class="card-title">⚠️ התראות: היעדרות / חוסר התקדמות</h2>
               <span class="badge badge-danger tabular">${inactiveStudents.length} התראות</span>
             </div>
             ${inactiveStudents.length === 0 ? `
@@ -2286,10 +2840,16 @@
                 ${inactiveStudents.map(st => `
                   <div class="chunk-item" style="background:var(--danger-soft);border-color:#fecaca;">
                     <div>
-                      <div class="chunk-title" style="color:#991b1b;">${st.name}</div>
-                      <div class="chunk-type" style="color:#b91c1c;">ללא התקדמות כבר ${st.lastActivityDays} ימים</div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span class="chunk-title" style="color:#991b1b;">${st.name}</span>
+                        ${renderAbsenceBadge(st)}
+                      </div>
+                      <div class="chunk-type" style="color:#b91c1c;">
+                        ${(st.consecutiveAbsences || 0) >= 5 ? `נעדר ${st.consecutiveAbsences} שיעורים רצופים` : `ללא התקדמות כבר ${st.lastActivityDays} ימים`}
+                      </div>
+                      <div style="margin-top:4px;">${renderPhoneWaButton(st)}</div>
                     </div>
-                    <button class="btn btn-outline btn-sm" onclick="state.activeStudentId='${st.id}';switchRole('student');">צפה בפרופיל</button>
+                    <button class="btn btn-outline btn-sm" onclick="openAdminStudentVaultModal('${st.id}')">📁 תיק תלמיד</button>
                   </div>
                 `).join('')}
               </div>
@@ -2314,7 +2874,10 @@
                     const { next, eligible } = getNextRewardTier(st.points);
                     return `
                       <tr>
-                        <td><strong>${st.name}</strong></td>
+                        <td>
+                          <strong>${st.name}</strong>
+                          <div style="margin-top:4px;">${renderPhoneWaButton(st)}</div>
+                        </td>
                         <td><span class="badge badge-reward tabular">${st.points}</span></td>
                         <td>
                           ${eligible.length
@@ -2335,39 +2898,113 @@
       `;
     }
 
-    function renderAdminUsers() {
+    function renderAdminNotesFeed() {
+      const allNotes = [];
+      state.students.forEach(st => {
+        (st.notes || []).forEach(n => {
+          allNotes.push({ ...n, studentId: st.id, studentName: st.name });
+        });
+      });
+      allNotes.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      const authors = Array.from(new Set(allNotes.map(n => n.authorName)));
+      const filtered = allNotes.filter(n =>
+        (!state.notesFilterStudent || n.studentId === state.notesFilterStudent) &&
+        (!state.notesFilterAuthor || n.authorName === state.notesFilterAuthor)
+      );
+
       return `
-        <div class="grid-2 section-gap">
-          <section class="card">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💬 יומן הערות, רעיונות ותחושות מכל הצוות</h2>
+              <p style="font-size:0.88rem;color:var(--text-muted);">כאן מתנקזות כל ההערות שכתבו המורים והמדריכים על התלמידים בסניף.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <select class="context-select" onchange="state.notesFilterStudent=this.value;render();">
+                <option value="">כל התלמידים</option>
+                ${state.students.map(s => `<option value="${s.id}" ${state.notesFilterStudent === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+              <select class="context-select" onchange="state.notesFilterAuthor=this.value;render();">
+                <option value="">כל הכותבים</option>
+                ${authors.map(a => `<option value="${a}" ${state.notesFilterAuthor === a ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          ${filtered.length === 0 ? `
+            <div class="empty-state">אין הערות תואמות לסינון הנוכחי.</div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${filtered.map(n => `
+                <div class="note-item">
+                  <div class="note-meta">
+                    <span>
+                      <strong>${n.studentName}</strong> · נכתב ע״י <strong>${n.authorName}</strong>
+                      <span class="badge badge-neutral">${n.authorRole}</span>
+                    </span>
+                    <span class="tabular">${new Date(n.createdAt).toLocaleString('he-IL')}</span>
+                  </div>
+                  <div style="font-size:0.94rem;white-space:pre-wrap;">${n.text}</div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function renderAdminUsers() {
+      const subTab = state.adminUsersSubTab || 'students';
+      return `
+        <div class="tabs" style="margin-bottom:14px;">
+          <button class="tab-btn ${subTab === 'students' ? 'active' : ''}" onclick="state.adminUsersSubTab='students';render();">🎓 תלמידים (${state.students.length})</button>
+          <button class="tab-btn ${subTab === 'teachers' ? 'active' : ''}" onclick="state.adminUsersSubTab='teachers';render();">👩‍🏫 מורים (${state.teachers.length})</button>
+          <button class="tab-btn ${subTab === 'counselors' ? 'active' : ''}" onclick="state.adminUsersSubTab='counselors';render();">🧭 מדריכים (${state.counselors.length})</button>
+          <button class="tab-btn ${subTab === 'branchAdmins' ? 'active' : ''}" onclick="state.adminUsersSubTab='branchAdmins';render();">🛡️ מנהלי סניף (${state.branchAdmins.length})</button>
+        </div>
+
+        ${subTab === 'students' ? `
+          <section class="card" style="width:100%;">
             <div class="card-header">
-              <h2 class="card-title">🎓 רשימת תלמידים ושיוך מקצועות</h2>
+              <h2 class="card-title">🎓 רשימת תלמידים, קודי הפעלה ושיוכים</h2>
               <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('student')">+ תלמיד חדש</button>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>שם מלא</th>
-                    <th>התחברות</th>
-                    <th>מקצועות משויכים</th>
-                    <th>ניהול</th>
+                    <th>שם מלא וטלפון</th>
+                    <th>קוד הפעלה וחיבור</th>
+                    <th>מקצועות</th>
+                    <th>פעולות והזמנה</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${state.students.map(st => `
                     <tr>
                       <td>
-                        <strong>${st.name}</strong>
-                        ${st.phone ? `<div class="tabular" style="font-size:0.78rem;color:var(--text-muted);">${st.phone}</div>` : ''}
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <strong>${st.name}</strong>
+                          ${renderAbsenceBadge(st)}
+                        </div>
+                        <div style="margin-top:4px;">${renderPhoneWaButton(st)}</div>
                       </td>
                       <td>
-                        <span class="badge ${st.authType === 'google' ? 'badge-primary' : 'badge-neutral'}">
-                          ${st.authType === 'google' ? 'G Google' : '🔑 ' + st.username}
+                        <div class="tabular" style="font-weight:800;">קוד: ${st.activationCode || '—'}</div>
+                        <span class="badge ${st.codeLocked ? 'badge-success' : 'badge-warning'}">
+                          ${st.codeLocked ? '✓ מחובר ונעול' : 'ממתין להפעלה'}
                         </span>
                       </td>
                       <td class="tabular">${st.subjectIds.length} מקצועות</td>
                       <td>
-                        <button class="btn btn-outline btn-sm" onclick="openAssignModal('${st.id}')">שייך מקצועות ומורים</button>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button class="btn btn-primary btn-sm" onclick="openAdminStudentVaultModal('${st.id}')">📁 תיק ואבחונים</button>
+                          <button class="btn btn-outline btn-sm" onclick="openAssignModal('${st.id}')">📚 שיוכים</button>
+                          <button class="btn btn-wa btn-sm" onclick="sendWaInvite('student', '${st.id}')">📱 הזמנה</button>
+                          <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('student', '${st.id}')">📋 העתק</button>
+                          <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('student', '${st.id}')">🔄 קוד חדש</button>
+                          <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('student', '${st.id}')">🔀 תפקיד</button>
+                        </div>
                       </td>
                     </tr>
                   `).join('')}
@@ -2375,8 +3012,10 @@
               </table>
             </div>
           </section>
+        ` : ''}
 
-          <section class="card">
+        ${subTab === 'teachers' ? `
+          <section class="card" style="width:100%;">
             <div class="card-header">
               <h2 class="card-title">👩‍🏫 רשימת מורים</h2>
               <button class="btn btn-teal btn-sm" onclick="openCreateUserModal('teacher')">+ מורה חדש</button>
@@ -2385,10 +3024,10 @@
               <table>
                 <thead>
                   <tr>
-                    <th>שם המורה</th>
-                    <th>אימייל / התחברות</th>
+                    <th>שם המורה וטלפון</th>
+                    <th>אימייל / קוד הפעלה</th>
                     <th>מקצועות</th>
-                    <th>ניהול</th>
+                    <th>ניהול והזמנה</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2396,15 +3035,23 @@
                     const cnt = state.subjects.filter(s => s.teacherId === t.id).length;
                     return `
                       <tr>
-                        <td><strong>${t.name}</strong></td>
                         <td>
-                          <span class="badge ${t.authType === 'google' ? 'badge-primary' : 'badge-neutral'}">
-                            ${t.authType === 'google' ? 'G Google (' + (t.email || t.username) + ')' : '🔑 ' + (t.email || t.username)}
-                          </span>
+                          <strong>${t.name}</strong>
+                          ${t.phone ? `<div class="tabular" style="font-size:0.82rem;color:var(--text-muted);">${t.phone}</div>` : ''}
+                        </td>
+                        <td>
+                          <div style="font-size:0.84rem;">${t.email || t.username || '—'}</div>
+                          <span class="badge ${t.codeLocked ? 'badge-success' : 'badge-neutral'} tabular">קוד: ${t.activationCode || '—'}</span>
                         </td>
                         <td class="tabular">${cnt} מקצועות</td>
                         <td>
-                          <button class="btn btn-outline btn-sm" onclick="openEditTeacherModal('${t.id}')">✏️ ערוך אימייל ומקצועות</button>
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button class="btn btn-outline btn-sm" onclick="openEditTeacherModal('${t.id}')">✏️ ערוך</button>
+                            <button class="btn btn-wa btn-sm" onclick="sendWaInvite('teacher', '${t.id}')">📱 הזמנה</button>
+                            <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('teacher', '${t.id}')">📋 העתק</button>
+                            <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('teacher', '${t.id}')">🔄 קוד חדש</button>
+                            <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('teacher', '${t.id}')">🔀 תפקיד</button>
+                          </div>
                         </td>
                       </tr>
                     `;
@@ -2413,8 +3060,288 @@
               </table>
             </div>
           </section>
+        ` : ''}
+
+        ${subTab === 'counselors' ? `
+          <section class="card" style="width:100%;">
+            <div class="card-header">
+              <h2 class="card-title">🧭 רשימת מדריכים</h2>
+              <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('counselor')">+ מדריך חדש</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם המדריך/ה</th>
+                    <th>טלפון וקוד הפעלה</th>
+                    <th>סטטוס חיבור</th>
+                    <th>פעולות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.counselors.length === 0 ? `
+                    <tr><td colspan="4" class="empty-state">עדיין לא הוגדרו מדריכים. לחץ על "+ מדריך חדש".</td></tr>
+                  ` : state.counselors.map(c => `
+                    <tr>
+                      <td><strong>${c.name}</strong></td>
+                      <td class="tabular">${c.phone || '—'} · קוד: <strong>${c.activationCode || '—'}</strong></td>
+                      <td><span class="badge ${c.codeLocked ? 'badge-success' : 'badge-warning'}">${c.codeLocked ? '✓ מחובר' : 'ממתין להפעלה'}</span></td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button class="btn btn-wa btn-sm" onclick="sendWaInvite('counselor', '${c.id}')">📱 הזמנה</button>
+                          <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('counselor', '${c.id}')">📋 העתק</button>
+                          <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('counselor', '${c.id}')">🔄 קוד חדש</button>
+                          <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('counselor', '${c.id}')">🔀 תפקיד</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ''}
+
+        ${subTab === 'branchAdmins' ? `
+          <section class="card" style="width:100%;">
+            <div class="card-header">
+              <h2 class="card-title">🛡️ מנהלי סניף (הרשאות ניהול מלאות)</h2>
+              <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('branchAdmin')">+ מנהל סניף חדש</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם מנהל הסניף</th>
+                    <th>טלפון וקוד הפעלה</th>
+                    <th>סטטוס חיבור</th>
+                    <th>פעולות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.branchAdmins.length === 0 ? `
+                    <tr><td colspan="4" class="empty-state">עדיין לא הוגדר מנהל סניף נוסף. לחץ על "+ מנהל סניף חדש" כדי להזמין מנהל סניף.</td></tr>
+                  ` : state.branchAdmins.map(a => `
+                    <tr>
+                      <td><strong>${a.name}</strong></td>
+                      <td class="tabular">${a.phone || '—'} · קוד: <strong>${a.activationCode || '—'}</strong></td>
+                      <td><span class="badge ${a.codeLocked ? 'badge-success' : 'badge-warning'}">${a.codeLocked ? '✓ מחובר' : 'ממתין להפעלה'}</span></td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button class="btn btn-wa btn-sm" onclick="sendWaInvite('branchAdmin', '${a.id}')">📱 שלח הזמנת מנהל בוואטסאפ</button>
+                          <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('branchAdmin', '${a.id}')">📋 העתק</button>
+                          <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('branchAdmin', '${a.id}')">🔄 קוד חדש</button>
+                          <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('branchAdmin', '${a.id}')">🔀 תפקיד</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ''}
+      `;
+    }
+
+    function openChangeRoleModal(currentType, userId) {
+      const userObj = findUserByRoleAndId(currentType, userId);
+      if (!userObj) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">🔀 שינוי תפקיד: ${userObj.name}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">בחר/י תפקיד חדש במערכת:</label>
+            <select class="form-select" id="changeRoleTarget">
+              <option value="student" ${currentType === 'student' ? 'selected' : ''}>🎓 תלמיד</option>
+              <option value="teacher" ${currentType === 'teacher' ? 'selected' : ''}>👩‍🏫 מורה</option>
+              <option value="counselor" ${currentType === 'counselor' ? 'selected' : ''}>🧭 מדריך</option>
+              <option value="branchAdmin" ${currentType === 'branchAdmin' ? 'selected' : ''}>🛡️ מנהל סניף</option>
+            </select>
+          </div>
+          <p style="font-size:0.84rem;color:var(--text-muted);">
+            העברת התפקיד תעדכן את ההרשאות של המשתמש. אם המשתמש כבר מקושר ל-Google, ההרשאה החדשה תיכנס לתוקף בכניסה הבאה.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="applyUserRoleChange('${currentType}', '${userId}')">שמור תפקיד חדש</button>
         </div>
       `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    async function applyUserRoleChange(fromType, userId) {
+      const toType = document.getElementById('changeRoleTarget').value;
+      if (fromType === toType) return closeModal();
+
+      const arrMap = { student: state.students, teacher: state.teachers, counselor: state.counselors, branchAdmin: state.branchAdmins };
+      const fromArr = arrMap[fromType];
+      const idx = fromArr ? fromArr.findIndex(u => u.id === userId) : -1;
+      if (idx === -1) return;
+
+      const [userObj] = fromArr.splice(idx, 1);
+      const roleVal = toType === 'branchAdmin' ? 'admin' : toType;
+
+      if (toType === 'student') {
+        state.students.push({
+          points: 0, attendanceCount: 0, lastActivityDays: 0, consecutiveAbsences: 0,
+          presentTodayBySubject: {}, redeemedRewards: [], subjectIds: [], progress: {}, notes: [], documents: [],
+          ...userObj
+        });
+      } else {
+        arrMap[toType].push(userObj);
+      }
+
+      if (isFirebaseConfigured && fbDb && userObj.uid) {
+        try {
+          await fbDb.collection('users').doc(userObj.uid).set({
+            role: roleVal,
+            roles: [roleVal],
+            name: userObj.name,
+            profileId: userObj.id
+          }, { merge: true });
+        } catch (e) {}
+      }
+
+      saveState();
+      closeModal();
+      render();
+      showToast(`התפקיד של ${userObj.name} עודכן בהצלחה!`, 'success');
+    }
+
+    // ==================== ADMIN-ONLY DOCUMENTS & DIAGNOSTICS VAULT ====================
+    async function openAdminStudentVaultModal(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      if (!hasAuthRole('admin') && isFirebaseConfigured) {
+        return showToast('גישה לתיק אבחונים מותרת למנהל הסניף בלבד', 'error');
+      }
+
+      if (isFirebaseConfigured && fbDb) {
+        try {
+          const docSnap = await fbDb.collection('students').doc(st.id).collection('documents').get();
+          st.documents = docSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        } catch (e) {}
+      }
+
+      const docs = Array.isArray(st.documents) ? st.documents : [];
+      const modal = document.getElementById('modalBox');
+      modal.style.maxWidth = '720px';
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">📁 תיק תלמיד ומסמכים חסויים: ${st.name} ${renderAbsenceBadge(st)}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span>🔒 תיק האבחונים גלוי למנהל הסניף בלבד (מוסתר מתלמידים, מורים ומדריכים)</span>
+              ${renderPhoneWaButton(st)}
+            </div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;">
+            <div class="form-label" style="margin-bottom:8px;">+ העלאת מסמך / אבחון חדש (PDF, DOCX, תמונה)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="text" class="form-input" id="vaultDocTitle_${st.id}" style="flex:1;min-width:180px;" placeholder="שם/תיאור המסמך (למשל: אבחון דידקטי 2026)" />
+              <input type="file" id="vaultDocFile_${st.id}" accept=".pdf,.doc,.docx,image/*" style="max-width:220px;" />
+              <button class="btn btn-primary btn-sm" onclick="uploadStudentDocument('${st.id}')">📤 העלה ושמור</button>
+            </div>
+          </div>
+
+          <div class="form-label" style="margin-bottom:8px;">מסמכים ואבחונים שמורים (${docs.length}):</div>
+          ${docs.length === 0 ? `
+            <div class="empty-state" style="padding:18px;">עדיין לא הועלו מסמכים לתיק של ${st.name}.</div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${docs.map(d => `
+                <div class="chunk-item">
+                  <div>
+                    <div class="chunk-title">📄 ${d.title || d.fileName}</div>
+                    <div class="chunk-type tabular">${d.fileName} · ${Math.round((d.size || 0) / 1024)} KB · ${new Date(d.uploadedAt).toLocaleDateString('he-IL')}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-outline btn-sm" onclick="downloadStudentDocument('${st.id}', '${d.id}')">⬇️ צפייה / הורדה</button>
+                    <button class="btn btn-danger-soft btn-sm" onclick="deleteStudentDocument('${st.id}', '${d.id}')">🗑️</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+
+          ${renderStudentNotesSection(st.id, '')}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="closeModal()">סגור</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function uploadStudentDocument(studentId) {
+      const st = getStudentById(studentId);
+      const fileEl = document.getElementById(`vaultDocFile_${studentId}`);
+      const titleEl = document.getElementById(`vaultDocTitle_${studentId}`);
+      const file = fileEl?.files?.[0];
+      if (!st || !file) return showToast('נא לבחור קובץ להעלאה', 'error');
+      if (file.size > 700 * 1024) {
+        return showToast('קובץ גדול מדי (מעל 700KB). נא לכווץ או לבחור קובץ קטן יותר.', 'error');
+      }
+      const title = (titleEl?.value || '').trim() || file.name;
+      const reader = new FileReader();
+      reader.onload = async function (ev) {
+        const docObj = {
+          id: 'doc_' + Date.now(),
+          title,
+          fileName: file.name,
+          fileType: file.type,
+          size: file.size,
+          dataUrl: ev.target.result,
+          uploadedAt: new Date().toISOString(),
+          uploadedBy: currentAuthUser?.name || 'מנהל סניף'
+        };
+        if (!Array.isArray(st.documents)) st.documents = [];
+        st.documents.push(docObj);
+        if (isFirebaseConfigured && fbDb) {
+          try {
+            await fbDb.collection('students').doc(st.id).collection('documents').doc(docObj.id).set(docObj);
+          } catch (err) {
+            showToast('שגיאה בשמירת המסמך לענן', 'error');
+            return;
+          }
+        }
+        showToast(`המסמך "${title}" נשמר בתיק של ${st.name}!`, 'success');
+        openAdminStudentVaultModal(studentId);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function downloadStudentDocument(studentId, docId) {
+      const st = getStudentById(studentId);
+      const doc = st?.documents?.find(d => d.id === docId);
+      if (!doc || !doc.dataUrl) return;
+      const a = document.createElement('a');
+      a.href = doc.dataUrl;
+      a.download = doc.fileName || 'document';
+      a.target = '_blank';
+      a.click();
+    }
+
+    async function deleteStudentDocument(studentId, docId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      st.documents = (st.documents || []).filter(d => d.id !== docId);
+      if (isFirebaseConfigured && fbDb) {
+        try {
+          await fbDb.collection('students').doc(st.id).collection('documents').doc(docId).delete();
+        } catch (e) {}
+      }
+      showToast('המסמך הוסר מתיק התלמיד', 'warning');
+      openAdminStudentVaultModal(studentId);
     }
 
     function openEditTeacherModal(teacherId) {
@@ -2430,6 +3357,10 @@
           <div class="form-group">
             <label class="form-label">שם מלא</label>
             <input type="text" class="form-input" id="editTeacherName" value="${t.name}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">טלפון</label>
+            <input type="tel" class="form-input" id="editTeacherPhone" value="${t.phone || ''}" placeholder="050-0000000" />
           </div>
           <div class="form-group">
             <label class="form-label">אימייל Google של המורה (חובה להתחברות כמורה!)</label>
@@ -2465,11 +3396,13 @@
       const t = state.teachers.find(tr => tr.id === teacherId);
       if (!t) return;
       const name = document.getElementById('editTeacherName').value.trim();
+      const phone = document.getElementById('editTeacherPhone').value.trim();
       const email = document.getElementById('editTeacherEmail').value.trim().toLowerCase();
-      if (!name || !email) return showToast('נא למלא שם מלא ואימייל Google', 'error');
+      if (!name) return showToast('נא למלא שם מלא', 'error');
 
       t.name = name;
-      t.email = email;
+      t.phone = phone;
+      if (email) t.email = email;
       t.authType = 'google';
 
       const selectedSubIds = Array.from(document.querySelectorAll('.teacher-sub-chk:checked')).map(el => el.value);
@@ -2477,22 +3410,27 @@
         const sub = getSubjectById(subId);
         if (sub) {
           sub.teacherId = t.id;
-          sub.teacherEmail = email;
+          if (email) sub.teacherEmail = email;
         }
       });
 
       saveState();
       closeModal();
       render();
-      showToast(`פרטי המורה ${t.name} והשיוך ל-${email} נשמרו וסונכרנו!`, 'success');
+      showToast(`פרטי המורה ${t.name} נשמרו וסונכרנו!`, 'success');
     }
 
     function openCreateUserModal(roleType) {
-      const isStudent = roleType === 'student';
+      const titles = {
+        student: '+ יצירת תלמיד חדש',
+        teacher: '+ יצירת מורה חדש',
+        counselor: '+ יצירת מדריך חדש',
+        branchAdmin: '+ יצירת מנהל סניף חדש'
+      };
       const modal = document.getElementById('modalBox');
       modal.innerHTML = `
         <div class="modal-header">
-          <div class="modal-title">${isStudent ? '+ יצירת תלמיד חדש' : '+ יצירת מורה חדש'}</div>
+          <div class="modal-title">${titles[roleType] || '+ יצירת משתמש חדש'}</div>
           <button class="modal-close" onclick="closeModal()">✕</button>
         </div>
         <div class="modal-body">
@@ -2500,26 +3438,17 @@
             <label class="form-label">שם מלא</label>
             <input type="text" class="form-input" id="newUserName" placeholder="למשל: תמר כהן" />
           </div>
-          ${isStudent ? `
-            <div class="form-group">
-              <label class="form-label">מספר טלפון (לזיהוי ואיחוד בייבוא אקסל)</label>
-              <input type="tel" class="form-input" id="newUserPhone" placeholder="050-0000000" />
-            </div>
-          ` : ''}
           <div class="form-group">
-            <label class="form-label">שיטת התחברות</label>
-            <select class="form-select" id="newUserAuth" onchange="document.getElementById('pwWrap').style.display=this.value==='password'?'block':'none'">
-              <option value="google">קישור לחשבון Google</option>
-              <option value="password">שם משתמש וסיסמה</option>
-            </select>
+            <label class="form-label">מספר טלפון (לשליחת הזמנה בוואטסאפ וזיהוי בכניסה)</label>
+            <input type="tel" class="form-input" id="newUserPhone" placeholder="050-0000000" />
           </div>
           <div class="form-group">
-            <label class="form-label">שם משתמש / אימייל Google</label>
-            <input type="text" class="form-input" id="newUserLogin" placeholder="user@gmail.com או שם משתמש" />
+            <label class="form-label">קוד הפעלה בן 4 ספרות (נוצר אוטומטית)</label>
+            <input type="text" class="form-input tabular" id="newUserCode" value="${generateActivationCode()}" maxlength="4" />
           </div>
-          <div class="form-group" id="pwWrap" style="display:none;">
-            <label class="form-label">סיסמה ראשונית</label>
-            <input type="password" class="form-input" id="newUserPass" placeholder="הזן סיסמה" />
+          <div class="form-group">
+            <label class="form-label">אימייל Google (אופציונלי - ניתן לקשר אוטומטית בכניסה הראשונה)</label>
+            <input type="email" class="form-input" id="newUserLogin" placeholder="user@gmail.com" />
           </div>
         </div>
         <div class="modal-footer">
@@ -2532,39 +3461,48 @@
 
     function createUser(roleType) {
       const name = document.getElementById('newUserName').value.trim();
-      const phone = roleType === 'student' ? (document.getElementById('newUserPhone')?.value.trim() || '') : '';
-      const authType = document.getElementById('newUserAuth').value;
-      const login = document.getElementById('newUserLogin').value.trim() || 'user.' + Math.floor(Math.random() * 90 + 10);
+      const phone = document.getElementById('newUserPhone')?.value.trim() || '';
+      const activationCode = (document.getElementById('newUserCode')?.value.trim() || generateActivationCode()).slice(0, 4);
+      const email = (document.getElementById('newUserLogin')?.value.trim() || '').toLowerCase();
       if (!name) return showToast('נא להזין שם מלא', 'error');
+
+      const baseObj = {
+        name,
+        phone,
+        email,
+        username: email || ('u.' + Math.floor(Math.random() * 900 + 100)),
+        authType: 'google',
+        activationCode,
+        codeLocked: false,
+        uid: ''
+      };
 
       if (roleType === 'student') {
         state.students.push({
+          ...baseObj,
           id: 'st' + Date.now(),
-          name,
-          phone,
-          username: login,
-          authType,
           points: 0,
           attendanceCount: 0,
           lastActivityDays: 0,
+          consecutiveAbsences: 0,
           presentTodayBySubject: {},
           redeemedRewards: [],
           subjectIds: [],
-          progress: {}
+          progress: {},
+          notes: [],
+          documents: []
         });
+      } else if (roleType === 'counselor') {
+        state.counselors.push({ ...baseObj, id: 'c' + Date.now() });
+      } else if (roleType === 'branchAdmin') {
+        state.branchAdmins.push({ ...baseObj, id: 'ba' + Date.now() });
       } else {
-        state.teachers.push({
-          id: 't' + Date.now(),
-          name,
-          username: login,
-          authType,
-          email: login
-        });
+        state.teachers.push({ ...baseObj, id: 't' + Date.now() });
       }
       saveState();
       closeModal();
       render();
-      showToast(`המשתמש "${name}" נוצר בהצלחה!`, 'success');
+      showToast(`"${name}" נוצר בהצלחה! קוד הפעלה: ${activationCode}`, 'success');
     }
 
     function openAssignModal(studentId) {
@@ -2617,49 +3555,53 @@
     function renderAdminPointsEngine() {
       const s = state.settings;
       return `
-        <div class="grid-2">
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">⚙️ חוקי צבירת נקודות</h2>
-            </div>
-            <div class="form-group">
-              <label class="form-label">נקודות עבור נוכחות בשיעור</label>
-              <input type="number" min="0" class="form-input" id="cfgAttPts" value="${s.attendancePoints}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">נקודות עבור השלמת יחידת חומר / עבודה</label>
-              <input type="number" min="0" class="form-input" id="cfgChunkPts" value="${s.chunkPoints}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">נקודות עבור מעבר מבחן</label>
-              <input type="number" min="0" class="form-input" id="cfgExamPts" value="${s.examPoints}" />
-            </div>
-            <button class="btn btn-primary" onclick="savePointRules()">שמור הגדרות נקודות</button>
-          </section>
-
-          <section class="card">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <section class="card" style="width:100%;">
             <div class="card-header">
               <h2 class="card-title">🎁 מדרגות נקודות ושמות פרסים</h2>
             </div>
             <div class="chunk-list" style="margin-bottom:16px;">
               ${s.rewardTiers.map(t => `
-                <div class="chunk-item" style="gap:8px;">
-                  <input type="number" class="form-input" style="width:95px;min-height:38px;" value="${t.points}" id="tierPts_${t.id}" />
-                  <input type="text" class="form-input" style="flex:1;min-height:38px;" value="${t.name}" id="tierName_${t.id}" />
-                  <button class="btn btn-outline btn-sm" onclick="updateTier('${t.id}')">💾</button>
-                  <button class="btn btn-danger-soft btn-sm" onclick="deleteTier('${t.id}')">🗑️</button>
+                <div class="reward-tier-row">
+                  <input type="number" class="form-input tabular" style="width:105px;min-height:40px;" value="${t.points}" id="tierPts_${t.id}" aria-label="נקודות" />
+                  <textarea class="form-input reward-tier-name" rows="1" style="min-height:40px;resize:vertical;line-height:1.4;" id="tierName_${t.id}" aria-label="שם הפרס">${t.name}</textarea>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn btn-outline btn-sm" onclick="updateTier('${t.id}')" title="שמור">💾 שמור</button>
+                    <button class="btn btn-danger-soft btn-sm" onclick="deleteTier('${t.id}')" title="מחק">🗑️</button>
+                  </div>
                 </div>
               `).join('')}
             </div>
 
-            <div style="background:var(--surface-muted);padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
-              <div class="form-label" style="margin-bottom:6px;">+ הוספת מדרגת פרס חדשה</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <input type="number" class="form-input" style="width:100px;" id="newTierPts" placeholder="נקודות" />
-                <input type="text" class="form-input" style="flex:1;min-width:150px;" id="newTierName" placeholder="שם השובר / מתנה" />
-                <button class="btn btn-teal" onclick="addTier()">הוסף</button>
+            <div style="background:var(--surface-muted);padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+              <div class="form-label" style="margin-bottom:8px;">+ הוספת מדרגת פרס חדשה</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="number" class="form-input tabular" style="width:110px;" id="newTierPts" placeholder="נקודות" />
+                <input type="text" class="form-input" style="flex:1 1 280px;min-width:220px;width:100%;" id="newTierName" placeholder="שם השובר / מתנה (למשל: גיפטקארד 150 ש״ח לבחירה)" />
+                <button class="btn btn-teal" onclick="addTier()">הוסף מדרגה</button>
               </div>
             </div>
+          </section>
+
+          <section class="card" style="width:100%;">
+            <div class="card-header">
+              <h2 class="card-title">⚙️ חוקי צבירת נקודות</h2>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label class="form-label">נקודות עבור נוכחות בשיעור</label>
+                <input type="number" min="0" class="form-input" id="cfgAttPts" value="${s.attendancePoints}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">נקודות עבור השלמת יחידת חומר / עבודה</label>
+                <input type="number" min="0" class="form-input" id="cfgChunkPts" value="${s.chunkPoints}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">נקודות עבור מעבר מבחן</label>
+                <input type="number" min="0" class="form-input" id="cfgExamPts" value="${s.examPoints}" />
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="savePointRules()">שמור הגדרות נקודות</button>
           </section>
         </div>
       `;
@@ -3201,19 +4143,26 @@
               name: rowSt.name,
               phone: rowSt.phone,
               username: 'st.' + Math.floor(Math.random() * 900 + 100),
-              authType: 'password',
+              authType: 'google',
+              activationCode: generateActivationCode(),
+              codeLocked: false,
+              uid: '',
               points: 0,
               attendanceCount: 0,
               lastActivityDays: 0,
+              consecutiveAbsences: 0,
               presentTodayBySubject: {},
               redeemedRewards: [],
               subjectIds: [],
-              progress: {}
+              progress: {},
+              notes: [],
+              documents: []
             };
             state.students.push(target);
             createdStudents++;
           } else {
             if (!target.phone && rowSt.phone) target.phone = rowSt.phone;
+            if (!target.activationCode) target.activationCode = generateActivationCode();
             updatedStudents++;
           }
 
@@ -3293,9 +4242,92 @@
       `;
     }
 
+    function renderActivationGate() {
+      const email = pendingActivationUser?.email || '';
+      return `
+        <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+          <div class="card" style="max-width:460px;width:100%;padding:32px 28px;box-shadow:var(--shadow-lg);">
+            <div style="text-align:center;margin-bottom:20px;">
+              <div style="width:60px;height:60px;border-radius:16px;background:var(--teal);color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">היל״ה</div>
+              <h1 style="font-size:1.4rem;font-weight:800;margin-bottom:6px;">🔐 אימות והפעלת חשבון</h1>
+              <p style="font-size:0.9rem;color:var(--text-muted);">
+                מחובר כ-<strong>${email}</strong>. הזן את מספר הטלפון שלך ואת קוד ההפעלה בן 4 הספרות שקיבלת מהמורה או מהנהלת הסניף.
+              </p>
+            </div>
+
+            <form onsubmit="event.preventDefault(); claimProfileWithCode();">
+              <div class="form-group">
+                <label class="form-label" for="actPhone">מספר טלפון</label>
+                <input type="tel" class="form-input tabular" id="actPhone" placeholder="050-0000000" required />
+              </div>
+              <div class="form-group" style="margin-bottom:18px;">
+                <label class="form-label" for="actCode">קוד הפעלה (4 ספרות)</label>
+                <input type="text" class="form-input tabular" id="actCode" maxlength="4" placeholder="1234" required />
+              </div>
+              <button type="submit" class="btn btn-teal" style="width:100%;padding:12px;font-weight:700;">✓ אמת וקשר חשבון</button>
+            </form>
+
+            <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;" onclick="logoutUser()">התנתק / החלף חשבון Google</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function claimProfileWithCode() {
+      if (!fbDb || !pendingActivationUser) return;
+      const phone = normalizePhone(document.getElementById('actPhone')?.value || '');
+      const code = (document.getElementById('actCode')?.value || '').trim();
+      if (!phone || code.length !== 4) {
+        return showToast('נא להזין מספר טלפון תקין וקוד בן 4 ספרות', 'error');
+      }
+      try {
+        const actDocRef = fbDb.collection('activations').doc(`${phone}_${code}`);
+        const actSnap = await actDocRef.get();
+        if (!actSnap.exists) {
+          return showToast('טלפון או קוד הפעלה שגויים. בדוק מול המורה או המנהל.', 'error');
+        }
+        const act = actSnap.data();
+        if (act.claimed) {
+          return showToast('קוד זה כבר הופעל בעבר. בקש קוד חדש מהנהלת הסניף.', 'error');
+        }
+
+        const user = pendingActivationUser;
+        const userEmail = (user.email || '').toLowerCase();
+        const role = act.role || 'student';
+
+        await fbDb.collection('users').doc(user.uid).set({
+          role,
+          roles: [role],
+          name: act.name || user.displayName || userEmail,
+          email: userEmail,
+          profileId: act.targetId
+        }, { merge: true });
+
+        await fbDb.collection(act.targetCollection).doc(act.targetId).set({
+          uid: user.uid,
+          email: userEmail,
+          codeLocked: true
+        }, { merge: true });
+
+        await actDocRef.set({ claimed: true, claimedByUid: user.uid }, { merge: true });
+
+        showToast('החשבון אומת וקושרו בהצלחה!', 'success');
+        await loadFromFirestore(user);
+      } catch (err) {
+        console.error('Activation error:', err);
+        showToast('שגיאה באימות הקוד מול השרת', 'error');
+      }
+    }
+
     function render() {
       const topbar = document.querySelector('.topbar');
       const root = document.getElementById('appRoot');
+
+      if (isFirebaseConfigured && pendingActivationUser) {
+        if (topbar) topbar.style.display = 'none';
+        root.innerHTML = renderActivationGate();
+        return;
+      }
 
       if (isFirebaseConfigured && !currentAuthUser) {
         if (topbar) topbar.style.display = 'none';
@@ -3309,6 +4341,8 @@
         root.innerHTML = renderStudentView();
       } else if (state.currentRole === 'teacher') {
         root.innerHTML = renderTeacherView();
+      } else if (state.currentRole === 'counselor') {
+        root.innerHTML = renderCounselorView();
       } else {
         root.innerHTML = renderAdminView();
       }
