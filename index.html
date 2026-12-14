@@ -1263,6 +1263,7 @@
     let fbAuth = null;
     let fbDb = null;
     let currentAuthUser = null; // { uid, name, email, role, profileId, mode: 'firebase'|'demo' }
+    let authInitialized = !isFirebaseConfigured;
 
     if (isFirebaseConfigured) {
       try {
@@ -1271,10 +1272,38 @@
         fbDb = firebase.firestore();
       } catch (e) {
         console.error('Firebase init error:', e);
+        authInitialized = true;
       }
     }
 
+    function createEmptyState() {
+      return {
+        currentRole: 'student',
+        activeStudentId: '',
+        activeTeacherId: '',
+        studentTab: '12years',
+        adminTab: 'overview',
+        teacherSelectedSubjectId: '',
+        settings: {
+          attendancePoints: 10,
+          chunkPoints: 15,
+          examPoints: 25,
+          rewardTiers: [
+            { id: 'r1', points: 100, name: 'שובר קפה ומאפה זוגי' },
+            { id: 'r2', points: 250, name: 'שובר סטימצקי / קולנוע' },
+            { id: 'r3', points: 500, name: 'גיפטקארד 150 ש״ח לבחירה' }
+          ]
+        },
+        teachers: [],
+        subjects: [],
+        students: []
+      };
+    }
+
     function loadState() {
+      if (isFirebaseConfigured) {
+        return createEmptyState();
+      }
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) return JSON.parse(raw);
@@ -1310,9 +1339,11 @@
     }
 
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      if (!isFirebaseConfigured) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
       if (isFirebaseConfigured && fbDb && currentAuthUser && currentAuthUser.mode === 'firebase') {
         syncStateToFirestore().catch(err => console.warn('Firestore sync error:', err));
       }
@@ -1438,10 +1469,12 @@
 
     if (fbAuth) {
       fbAuth.onAuthStateChanged(user => {
+        authInitialized = true;
         if (user) {
           loadFromFirestore(user);
         } else {
           currentAuthUser = null;
+          state = createEmptyState();
           render();
         }
       });
@@ -1509,9 +1542,11 @@
       }
     }
 
-    async function loginWithCredentials() {
-      const rawUser = document.getElementById('loginUsername').value.trim();
-      const password = document.getElementById('loginPassword').value;
+    async function loginWithCredentials(usernameElId = 'loginUsername', passwordElId = 'loginPassword') {
+      const userEl = document.getElementById(usernameElId);
+      const passEl = document.getElementById(passwordElId);
+      const rawUser = (userEl ? userEl.value : '').trim();
+      const password = passEl ? passEl.value : '';
       if (!rawUser || !password) return showToast('נא למלא שם משתמש וסיסמה', 'error');
 
       if (isFirebaseConfigured && fbAuth) {
@@ -1551,6 +1586,12 @@
         await fbAuth.signOut();
       }
       currentAuthUser = null;
+      if (isFirebaseConfigured) {
+        state = createEmptyState();
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
       render();
       showToast('התנתקת מהמערכת', 'warning');
     }
@@ -1662,10 +1703,14 @@
         ? `<button class="btn btn-outline btn-sm" onclick="logoutUser()">🚪 התנתק (${currentAuthUser.name})</button>`
         : `<button class="btn btn-primary btn-sm" onclick="openLoginModal()">🔐 התחברות</button>`;
 
+      const resetBtn = !isFirebaseConfigured
+        ? `<button class="btn btn-outline btn-sm" onclick="resetDemoData()" title="איפוס נתוני דמה">↺ איפוס דמו</button>`
+        : '';
+
       box.innerHTML = `
         ${selectorHtml}
         ${authBtn}
-        <button class="btn btn-outline btn-sm" onclick="resetDemoData()" title="איפוס נתוני דמה">↺ איפוס דמו</button>
+        ${resetBtn}
       `;
     }
 
@@ -3198,9 +3243,68 @@
       document.getElementById('modalBackdrop').classList.remove('open');
     }
 
+    function renderLoginGate() {
+      if (!authInitialized) {
+        return `
+          <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+            <div class="card" style="max-width:420px;width:100%;text-align:center;padding:40px 28px;">
+              <div style="width:56px;height:56px;border-radius:14px;background:var(--primary);color:#fff;font-weight:800;font-size:1.2rem;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">היל״ה</div>
+              <div style="font-size:1.15rem;font-weight:700;margin-bottom:6px;">בודק הרשאות גישה...</div>
+              <div style="font-size:0.9rem;color:var(--text-muted);">מתחבר למערכת המאובטחת</div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+          <div class="card" style="max-width:440px;width:100%;padding:32px 28px;box-shadow:var(--shadow-lg);">
+            <div style="text-align:center;margin-bottom:24px;">
+              <div style="width:60px;height:60px;border-radius:16px;background:var(--primary);color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">היל״ה</div>
+              <h1 style="font-size:1.45rem;font-weight:800;margin-bottom:6px;">פורטל התקדמות תלמידים</h1>
+              <p style="font-size:0.92rem;color:var(--text-muted);">
+                🔒 הגישה למערכת נעולה ומותרת למשתמשים מורשים בלבד (תלמידים, מורים והנהלה).
+              </p>
+            </div>
+
+            <button class="btn btn-outline" style="width:100%;margin-bottom:18px;font-weight:700;padding:12px;" onclick="loginWithGoogle()">
+              <span style="font-size:1.1rem;font-weight:800;margin-left:6px;">G</span> התחברות מהירה באמצעות Google
+            </button>
+
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;color:var(--text-muted);font-size:0.84rem;">
+              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+              <span>או עם שם משתמש / אימייל וסיסמה</span>
+              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+            </div>
+
+            <form onsubmit="event.preventDefault(); loginWithCredentials('gateUsername', 'gatePassword');">
+              <div class="form-group">
+                <label class="form-label" for="gateUsername">שם משתמש או אימייל</label>
+                <input type="text" class="form-input" id="gateUsername" autocomplete="username" placeholder="הזן אימייל או שם משתמש" />
+              </div>
+              <div class="form-group" style="margin-bottom:18px;">
+                <label class="form-label" for="gatePassword">סיסמה</label>
+                <input type="password" class="form-input" id="gatePassword" autocomplete="current-password" placeholder="הזן סיסמה" />
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-weight:700;">🔐 התחבר לפורטל</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
     function render() {
-      renderTopbarControls();
+      const topbar = document.querySelector('.topbar');
       const root = document.getElementById('appRoot');
+
+      if (isFirebaseConfigured && !currentAuthUser) {
+        if (topbar) topbar.style.display = 'none';
+        root.innerHTML = renderLoginGate();
+        return;
+      }
+
+      if (topbar) topbar.style.display = '';
+      renderTopbarControls();
       if (state.currentRole === 'student') {
         root.innerHTML = renderStudentView();
       } else if (state.currentRole === 'teacher') {
