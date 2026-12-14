@@ -2174,6 +2174,169 @@
       showToast('הפרופיל האישי שלך עודכן בהצלחה! 🎉', 'success');
     }
 
+    // ==================== TEACHER BRANCH SCHEDULE & TODAY MOTIVATION ====================
+    const HE_DAYS = ['יום ראשון (א׳)', 'יום שני (ב׳)', 'יום שלישי (ג׳)', 'יום רביעי (ד׳)', 'יום חמישי (ה׳)', 'יום שישי (ו׳)'];
+    const HE_DAYS_SHORT = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳'];
+
+    function getTeacherTodaySlots(teacher) {
+      if (!teacher || !Array.isArray(teacher.schedule)) return [];
+      const todayIdx = new Date().getDay();
+      return teacher.schedule.filter(s => Number(s.day) === todayIdx);
+    }
+
+    function formatTeacherSchedule(teacher) {
+      if (!teacher || !Array.isArray(teacher.schedule) || !teacher.schedule.length) {
+        return 'טרם הוגדרו שעות בסניף';
+      }
+      return [...teacher.schedule]
+        .sort((a, b) => Number(a.day) - Number(b.day))
+        .map(s => `${HE_DAYS_SHORT[Number(s.day)] || ''} ${s.start}–${s.end}`)
+        .join(' · ');
+    }
+
+    function renderStudentTodayBanner(student) {
+      const todayIdx = new Date().getDay();
+      const todayName = todayIdx === 6 ? 'יום שבת' : (HE_DAYS[todayIdx] || 'היום');
+      const mySubs = state.subjects.filter(s => student.subjectIds.includes(s.id));
+
+      const todayTeachersMap = new Map();
+      const todaySubjects = [];
+      mySubs.forEach(sub => {
+        const teacher = getTeacherById(sub.teacherId);
+        const slots = getTeacherTodaySlots(teacher);
+        if (slots.length) {
+          todayTeachersMap.set(teacher.id, { teacher, slots });
+          const leftCount = sub.chunks.filter(c => student.progress[c.id] !== 'done').length;
+          todaySubjects.push({ sub, teacher, slots, leftCount });
+        }
+      });
+
+      const teachersList = Array.from(todayTeachersMap.values());
+
+      if (teachersList.length > 0) {
+        return `
+          <section class="card section-gap" style="background:linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);border:1px solid #86efac;border-right:5px solid #16a34a;">
+            <div class="card-header" style="margin-bottom:10px;">
+              <div>
+                <h2 class="card-title" style="color:#166534;">📅 מה מחכה לך היום בסניף? (${todayName})</h2>
+                <p style="font-size:0.92rem;color:#15803d;margin-top:2px;">
+                  היום נמצאים המורים: <strong>${teachersList.map(({ teacher, slots }) => `${teacher.name} (${slots.map(s => `${s.start}–${s.end}`).join(', ')})`).join(' | ')}</strong>
+                </p>
+              </div>
+              <span class="badge badge-success" style="font-size:0.84rem;">🟢 פתוח ללמידה היום</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:0.9rem;font-weight:700;color:#166534;">תוכל ללמוד היום:</span>
+              ${todaySubjects.map(({ sub, leftCount }) => `
+                <span class="badge" style="background:#fff;color:#166534;border:1px solid #86efac;padding:6px 12px;font-size:0.84rem;">
+                  📘 ${sub.name} ${leftCount > 0 ? `(נותרו ${leftCount} יחידות)` : '(הושלם ✓)'}
+                </span>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }
+
+      const myTeachers = Array.from(new Set(mySubs.map(s => s.teacherId)))
+        .map(tid => getTeacherById(tid))
+        .filter(t => t && t.name !== 'לא משויך');
+
+      return `
+        <section class="card section-gap" style="background:var(--surface-muted);border:1px solid var(--border);">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div>
+              <h2 class="card-title" style="font-size:1.05rem;">📅 לוח מורים היום (${todayName})</h2>
+              <p style="font-size:0.88rem;color:var(--text-muted);">היום אין לך מורים משובצים בסניף — בדוק מתי המורים שלך נמצאים השבוע ותכנן את ההגעה הבאה!</p>
+            </div>
+          </div>
+          ${myTeachers.length ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${myTeachers.map(t => `
+                <span class="badge badge-neutral" style="padding:6px 12px;">
+                  👩‍🏫 <strong>${t.name}</strong>: ${formatTeacherSchedule(t)}
+                </span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      `;
+    }
+
+    function renderScheduleEditorRows(schedule, prefix) {
+      const list = Array.isArray(schedule) ? schedule : [];
+      return `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${[0, 1, 2, 3, 4, 5].map(dayIdx => {
+            const slot = list.find(s => Number(s.day) === dayIdx);
+            const checked = slot ? 'checked' : '';
+            const start = slot?.start || '14:00';
+            const end = slot?.end || '17:00';
+            return `
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);">
+                <label style="display:flex;align-items:center;gap:8px;min-width:130px;font-weight:700;cursor:pointer;">
+                  <input type="checkbox" id="${prefix}_day_${dayIdx}" ${checked} style="width:17px;height:17px;accent-color:var(--primary);" />
+                  <span>${HE_DAYS[dayIdx]}</span>
+                </label>
+                <span style="font-size:0.82rem;color:var(--text-muted);">משעה:</span>
+                <input type="time" class="form-input tabular" id="${prefix}_start_${dayIdx}" value="${start}" style="width:120px;min-height:36px;" />
+                <span style="font-size:0.82rem;color:var(--text-muted);">עד:</span>
+                <input type="time" class="form-input tabular" id="${prefix}_end_${dayIdx}" value="${end}" style="width:120px;min-height:36px;" />
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function readScheduleEditorRows(prefix) {
+      const res = [];
+      [0, 1, 2, 3, 4, 5].forEach(dayIdx => {
+        const chk = document.getElementById(`${prefix}_day_${dayIdx}`);
+        if (chk && chk.checked) {
+          const start = document.getElementById(`${prefix}_start_${dayIdx}`)?.value || '14:00';
+          const end = document.getElementById(`${prefix}_end_${dayIdx}`)?.value || '17:00';
+          res.push({ day: dayIdx, start, end });
+        }
+      });
+      return res;
+    }
+
+    function openTeacherScheduleModal(teacherId) {
+      const t = state.teachers.find(tr => tr.id === teacherId);
+      if (!t) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">🕒 שעות הנוכחות שלי בסניף: ${t.name}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);">התלמידים שלך יראו באילו ימים ושעות את/ה נמצא/ת כדי לתכנן הגעה!</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${renderScheduleEditorRows(t.schedule, 'tSched')}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="saveTeacherSchedule('${t.id}')">💾 שמור שעות</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function saveTeacherSchedule(teacherId) {
+      const t = state.teachers.find(tr => tr.id === teacherId);
+      if (!t) return;
+      t.schedule = readScheduleEditorRows('tSched');
+      if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
+        fbDb.collection('teachers').doc(t.id).set({ schedule: t.schedule, uid: t.uid || currentAuthUser.uid }, { merge: true }).catch(() => {});
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast('שעות הנוכחות בסניף נשמרו ועודכנו לתלמידים!', 'success');
+    }
+
     // ==================== STUDENT VIEW (READ-ONLY PROGRESS + PERSONAL PROFILE) ====================
     function renderStudentView() {
       const student = getStudentById(state.activeStudentId) || state.students[0];
@@ -2262,6 +2425,8 @@
           </div>
         </section>
 
+        ${renderStudentTodayBanner(student)}
+
         <section>
           <div class="tabs">
             <button class="tab-btn ${state.studentTab === '12years' ? 'active' : ''}" onclick="state.studentTab='12years';saveState();render();">📘 12 שנות לימוד</button>
@@ -2274,6 +2439,8 @@
             <div class="grid-2">
               ${tabSubs.map(sub => {
                 const teacher = getTeacherById(sub.teacherId);
+                const todaySlots = getTeacherTodaySlots(teacher);
+                const scheduleStr = formatTeacherSchedule(teacher);
                 const doneCount = sub.chunks.filter(c => student.progress[c.id] === 'done').length;
                 const subPct = sub.chunks.length ? Math.round((doneCount / sub.chunks.length) * 100) : 0;
                 return `
@@ -2283,8 +2450,12 @@
                         <h2 class="card-title">${sub.name}</h2>
                         <div class="subject-meta">
                           <span>👩‍🏫 מורה: <strong>${teacher.name}</strong></span>
+                          ${todaySlots.length ? `<span class="badge badge-success">🟢 נמצא/ת היום (${todaySlots.map(s => `${s.start}–${s.end}`).join(', ')})</span>` : ''}
                           <span>•</span>
                           <span>📅 תאריך מבחן קרוב: <strong class="tabular">${formatDateHe(sub.examDate)}</strong></span>
+                        </div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;" class="tabular">
+                          🕒 שעות המורה בסניף: ${scheduleStr}
                         </div>
                       </div>
                       <span class="badge badge-primary tabular">${subPct}% הושלם</span>
@@ -2534,9 +2705,14 @@
               <h1 class="card-title" style="font-size:1.35rem;">👩‍🏫 אזור מורה: ${teacher.name}</h1>
               <p style="color:var(--text-muted);font-size:0.92rem;">מוצגים רק המקצועות והתלמידים המשויכים אליך. בחר/י מקצוע לסימון נוכחות, התקדמות או ניהול סילבוס.</p>
             </div>
-            <button class="btn btn-teal" onclick="openSyllabusModal('${selectedSub.id}')">
-              📚 ניהול נושאים ותאריכי מבחן למקצוע
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-outline" onclick="openTeacherScheduleModal('${teacher.id}')">
+                🕒 שעות הנוכחות שלי בסניף
+              </button>
+              <button class="btn btn-teal" onclick="openSyllabusModal('${selectedSub.id}')">
+                📚 ניהול נושאים ותאריכי מבחן למקצוע
+              </button>
+            </div>
           </div>
 
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
@@ -3683,6 +3859,10 @@
             <input type="email" class="form-input" id="editTeacherEmail" value="${t.email || ''}" placeholder="teacher@gmail.com" />
           </div>
           <div class="form-group">
+            <label class="form-label">ימים ושעות שהמורה נמצא/ת בסניף (גלוי לתלמידים):</label>
+            ${renderScheduleEditorRows(t.schedule, 'admSched')}
+          </div>
+          <div class="form-group">
             <label class="form-label">מקצועות שהמורה מלמד/ת:</label>
             <div class="checkbox-grid">
               ${state.subjects.map(sub => {
@@ -3720,6 +3900,7 @@
       t.phone = phone;
       if (email) t.email = email;
       t.authType = 'google';
+      t.schedule = readScheduleEditorRows('admSched');
 
       const selectedSubIds = Array.from(document.querySelectorAll('.teacher-sub-chk:checked')).map(el => el.value);
       selectedSubIds.forEach(subId => {
