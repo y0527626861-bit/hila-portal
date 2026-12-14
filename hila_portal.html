@@ -1,0 +1,3007 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>היל״ה - פורטל התקדמות תלמידים</title>
+  <meta name="description" content="פורטל התקדמות תלמידים היל״ה - מעקב אחר 12 שנות לימוד, בגרויות, נוכחות וצבירת נקודות לפרסים" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230f4c81'/><text x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='22' fill='white'>היל״ה</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --primary: #0f4c81;
+      --primary-hover: #0b3a63;
+      --primary-soft: #e0f2fe;
+      --teal: #0d9488;
+      --teal-soft: #ccfbf1;
+
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --reward: #ea580c;
+      --reward-soft: #ffedd5;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
+      --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Heebo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      direction: rtl;
+      text-align: right;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      min-width: 54px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--teal) 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.3px;
+      box-shadow: 0 4px 10px rgba(15, 76, 129, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .role-switcher {
+      display: flex;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .role-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+    }
+
+    .role-btn:hover {
+      color: var(--text);
+      background: rgba(15, 76, 129, 0.06);
+    }
+
+    .role-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(15, 76, 129, 0.25);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .context-select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      min-height: 40px;
+      cursor: pointer;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 22px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      transition: all 0.16s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #fff;
+    }
+
+    .btn-teal:hover {
+      background: #0f766e;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background: #15803d;
+    }
+
+    .btn-reward {
+      background: linear-gradient(135deg, #ea580c, #f59e0b);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.25);
+    }
+
+    .btn-reward:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .btn-outline:hover {
+      background: var(--surface-muted);
+      border-color: var(--text-muted);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-danger-soft:hover {
+      background: #fecaca;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-success {
+      background: var(--success-soft);
+      color: #15803d;
+    }
+
+    .badge-warning {
+      background: var(--warning-soft);
+      color: #b45309;
+    }
+
+    .badge-neutral {
+      background: #f1f5f9;
+      color: var(--text-secondary);
+    }
+
+    .badge-primary {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .badge-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .badge-reward {
+      background: var(--reward-soft);
+      color: #c2410c;
+    }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    /* Hero / Welcome Card (Student) */
+    .student-hero {
+      background: linear-gradient(135deg, #0f4c81 0%, #0d9488 100%);
+      color: #fff;
+      border: none;
+      padding: 26px;
+      margin-bottom: 20px;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .hero-title {
+      font-size: 1.7rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .hero-sub {
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.96rem;
+    }
+
+    .readonly-pill {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .gauges-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .gauge-card {
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .gauge-circle {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: conic-gradient(#fff calc(var(--pct) * 1%), rgba(255, 255, 255, 0.2) 0);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .gauge-circle::after {
+      content: '';
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #0e6383;
+    }
+
+    .gauge-value {
+      position: absolute;
+      z-index: 2;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #fff;
+    }
+
+    .gauge-label {
+      font-weight: 700;
+      font-size: 1.02rem;
+      margin-bottom: 2px;
+    }
+
+    .gauge-detail {
+      font-size: 0.84rem;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Points & Motivation Box */
+    .points-box {
+      background: linear-gradient(to left, #fff7ed, #ffffff);
+      border: 1px solid #fed7aa;
+      margin-bottom: 22px;
+    }
+
+    .points-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .points-balance {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .points-num {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--reward);
+      line-height: 1;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: #ffedd5;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #ea580c);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .progress-track-blue {
+      background: #e2e8f0;
+      height: 10px;
+    }
+
+    .progress-fill-blue {
+      background: linear-gradient(90deg, var(--teal), var(--primary));
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 20px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .tab-btn {
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 12px 20px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* Subject Cards */
+    .subject-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .subject-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .chunk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chunk-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+
+    .chunk-item.clickable {
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .chunk-item.clickable:hover {
+      background: #f1f5f9;
+      border-color: var(--border-strong);
+    }
+
+    .chunk-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .chunk-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .icon-done {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .icon-progress {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border: 1.5px solid var(--warning);
+    }
+
+    .icon-todo {
+      background: #fff;
+      color: var(--text-muted);
+      border: 1.5px solid var(--border-strong);
+    }
+
+    .chunk-title {
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+
+    .chunk-type {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+    }
+
+    th {
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 0.93rem;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: #fafcff;
+    }
+
+    /* Stat Cards (Admin) */
+    .stat-card {
+      padding: 18px 20px;
+    }
+
+    .stat-label {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .stat-val {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    /* Forms */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .form-input, .form-select {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      min-height: 44px;
+      width: 100%;
+    }
+
+    .form-input:focus, .form-select:focus {
+      outline: 2px solid rgba(15, 76, 129, 0.2);
+      border-color: var(--primary);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalIn 0.18s ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .modal-close {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-muted);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 380px;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      font-weight: 600;
+      font-size: 0.94rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.2s ease-out;
+      border-right: 4px solid var(--teal);
+    }
+
+    .toast.success { border-right-color: var(--success); }
+    .toast.warning { border-right-color: var(--warning); }
+    .toast.error { border-right-color: var(--danger); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-gap {
+      margin-bottom: 22px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+    }
+
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .check-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      background: var(--surface-muted);
+    }
+
+    .check-card input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+    }
+
+    @media (max-width: 900px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 680px) {
+      .grid-2, .grid-3, .grid-4, .gauges-row {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 10px 14px;
+      }
+      .role-switcher {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .role-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 6px;
+        font-size: 0.84rem;
+      }
+      .toast-container {
+        left: 14px;
+        right: 14px;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">היל״ה</div>
+        <div>
+          <div class="brand-title">היל״ה - פורטל התקדמות תלמידים</div>
+          <div class="brand-subtitle">מעקב 12 שנות לימוד, בגרויות, נוכחות ופרסים</div>
+        </div>
+      </div>
+
+      <nav class="role-switcher" aria-label="החלפת תפקיד">
+        <button class="role-btn active" data-role="student" onclick="switchRole('student')">🎓 תצוגת תלמיד</button>
+        <button class="role-btn" data-role="teacher" onclick="switchRole('teacher')">👩‍🏫 תצוגת מורה</button>
+        <button class="role-btn" data-role="admin" onclick="switchRole('admin')">🛡️ תצוגת מנהל</button>
+      </nav>
+
+      <div class="topbar-controls" id="topbarControls"></div>
+    </div>
+  </header>
+
+  <main class="container" id="appRoot"></main>
+
+  <!-- Modal Container -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal" role="dialog" aria-modal="true" id="modalBox"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Hidden file input for Excel (.xlsx/.xls/.csv) Import -->
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImportFile(event)" />
+
+  <script>
+    const STORAGE_KEY = 'hila_portal_state_v1';
+
+    function createInitialData() {
+      return {
+        currentRole: 'student',
+        activeStudentId: 'st1',
+        activeTeacherId: 't1',
+        studentTab: '12years',
+        adminTab: 'overview',
+        teacherSelectedSubjectId: 's1',
+
+        settings: {
+          attendancePoints: 10,
+          chunkPoints: 15,
+          examPoints: 25,
+          rewardTiers: [
+            { id: 'r1', points: 100, name: 'שובר קפה ומאפה זוגי' },
+            { id: 'r2', points: 250, name: 'שובר סטימצקי / קולנוע' },
+            { id: 'r3', points: 500, name: 'גיפטקארד 150 ש״ח לבחירה' }
+          ]
+        },
+
+        teachers: [
+          { id: 't1', name: 'יעל שפירא', username: 'yael.s', authType: 'google', email: 'yael@hila.org.il' },
+          { id: 't2', name: 'עומר דהן', username: 'omer.d', authType: 'password', email: 'omer@hila.org.il' },
+          { id: 't3', name: 'רונית ברק', username: 'ronit.b', authType: 'google', email: 'ronit@hila.org.il' }
+        ],
+
+        subjects: [
+          {
+            id: 's1',
+            name: 'מתמטיקה - יסודות ויישומים',
+            track: '12years',
+            teacherId: 't1',
+            examDate: '2027-01-18',
+            chunks: [
+              { id: 'c101', title: 'משוואות לינאריות וגרפים', type: 'נושא לימוד' },
+              { id: 'c102', title: 'אחוזים ובעיות מילוליות', type: 'נושא לימוד' },
+              { id: 'c103', title: 'עבודת הגשה: תקציב אישי', type: 'עבודה להגשה' },
+              { id: 'c104', title: 'מבחן מסכם מחצית א׳', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's2',
+            name: 'אנגלית - תקשורת והבנה',
+            track: '12years',
+            teacherId: 't2',
+            examDate: '2027-01-25',
+            chunks: [
+              { id: 'c201', title: 'אוצר מילים וזמנים בסיסיים', type: 'נושא לימוד' },
+              { id: 'c202', title: 'הבנת הנקרא - מאמרים קצרים', type: 'נושא לימוד' },
+              { id: 'c203', title: 'הגשת כתיבת מכתב רשמי', type: 'עבודה להגשה' },
+              { id: 'c204', title: 'מבחן אמצע שנה', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's3',
+            name: 'עברית והבעה',
+            track: '12years',
+            teacherId: 't3',
+            examDate: '2027-02-02',
+            chunks: [
+              { id: 'c301', title: 'כללי פיסוק ותחביר', type: 'נושא לימוד' },
+              { id: 'c302', title: 'כתיבת טיעון מנומק', type: 'עבודה להגשה' },
+              { id: 'c303', title: 'מבחן הבנה והבעה', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's4',
+            name: 'מתמטיקה - שאלון 802 (3 יח״ל)',
+            track: 'bagrut',
+            teacherId: 't1',
+            examDate: '2027-01-29',
+            chunks: [
+              { id: 'c401', title: 'סדרות חשבוניות', type: 'נושא לימוד' },
+              { id: 'c402', title: 'טריגונומטריה במישור', type: 'נושא לימוד' },
+              { id: 'c403', title: 'סטטיסטיקה והסתברות', type: 'נושא לימוד' },
+              { id: 'c404', title: 'תרגול 3 בחינות עבר', type: 'עבודה להגשה' },
+              { id: 'c405', title: 'מבחן מתכונת שאלון 802', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's5',
+            name: 'אנגלית - מודול C',
+            track: 'bagrut',
+            teacherId: 't2',
+            examDate: '2027-02-11',
+            chunks: [
+              { id: 'c501', title: 'אסטרטגיות Unseen', type: 'נושא לימוד' },
+              { id: 'c502', title: 'חיבור תיאור דעה (70 מילים)', type: 'עבודה להגשה' },
+              { id: 'c503', title: 'מתכונת מודול C', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's6',
+            name: 'היסטוריה ממלכתית',
+            track: 'bagrut',
+            teacherId: 't2',
+            examDate: '2027-02-19',
+            chunks: [
+              { id: 'c601', title: 'הלאומיות באירופה והתנועה הציונית', type: 'נושא לימוד' },
+              { id: 'c602', title: 'בונים מדינה במזרח התיכון', type: 'נושא לימוד' },
+              { id: 'c603', title: 'עבודת חקר: מלחמת העצמאות', type: 'עבודה להגשה' },
+              { id: 'c604', title: 'מבחן מתכונת היסטוריה', type: 'מבחן' }
+            ]
+          },
+          {
+            id: 's7',
+            name: 'אזרחות',
+            track: 'bagrut',
+            teacherId: 't3',
+            examDate: '2027-03-04',
+            chunks: [
+              { id: 'c701', title: 'מגילת העצמאות ועקרונות הדמוקרטיה', type: 'נושא לימוד' },
+              { id: 'c702', title: 'זכויות אדם ואזרח בישראל', type: 'נושא לימוד' },
+              { id: 'c703', title: 'מטלת ביצוע - בעיה אזרחית', type: 'עבודה להגשה' },
+              { id: 'c704', title: 'מבחן מתכונת אזרחות', type: 'מבחן' }
+            ]
+          }
+        ],
+
+        students: [
+          {
+            id: 'st1',
+            name: 'נועה כהן',
+            phone: '050-1112233',
+            username: 'noa.k',
+            authType: 'google',
+            points: 75,
+            attendanceCount: 14,
+            lastActivityDays: 1,
+            presentTodayBySubject: {},
+            redeemedRewards: [],
+            subjectIds: ['s1', 's2', 's3', 's4', 's5'],
+            progress: {
+              c101: 'done', c102: 'done', c103: 'in_progress', c104: 'todo',
+              c201: 'done', c202: 'done', c203: 'done', c204: 'in_progress',
+              c301: 'done', c302: 'in_progress', c303: 'todo',
+              c401: 'done', c402: 'in_progress', c403: 'todo', c404: 'todo', c405: 'todo',
+              c501: 'done', c502: 'in_progress', c503: 'todo'
+            }
+          },
+          {
+            id: 'st2',
+            name: 'איתי לוי',
+            phone: '052-2223344',
+            username: 'itay.l',
+            authType: 'password',
+            points: 120,
+            attendanceCount: 18,
+            lastActivityDays: 2,
+            presentTodayBySubject: {},
+            redeemedRewards: ['שובר קפה ומאפה זוגי (04/11)'],
+            subjectIds: ['s1', 's2', 's4', 's6'],
+            progress: {
+              c101: 'done', c102: 'done', c103: 'done', c104: 'done',
+              c201: 'done', c202: 'in_progress', c203: 'todo', c204: 'todo',
+              c401: 'done', c402: 'done', c403: 'in_progress', c404: 'todo', c405: 'todo',
+              c601: 'done', c602: 'in_progress', c603: 'todo', c604: 'todo'
+            }
+          },
+          {
+            id: 'st3',
+            name: 'מאיה אברהם',
+            phone: '054-3334455',
+            username: 'maya.a',
+            authType: 'google',
+            points: 45,
+            attendanceCount: 7,
+            lastActivityDays: 14,
+            presentTodayBySubject: {},
+            redeemedRewards: [],
+            subjectIds: ['s2', 's3', 's5', 's7'],
+            progress: {
+              c201: 'done', c202: 'todo', c203: 'todo', c204: 'todo',
+              c301: 'in_progress', c302: 'todo', c303: 'todo',
+              c501: 'todo', c502: 'todo', c503: 'todo',
+              c701: 'done', c702: 'todo', c703: 'todo', c704: 'todo'
+            }
+          },
+          {
+            id: 'st4',
+            name: 'דניאל מזרחי',
+            phone: '050-4445566',
+            username: 'daniel.m',
+            authType: 'password',
+            points: 265,
+            attendanceCount: 22,
+            lastActivityDays: 0,
+            presentTodayBySubject: {},
+            redeemedRewards: ['שובר קפה ומאפה זוגי (18/10)'],
+            subjectIds: ['s1', 's3', 's4', 's6', 's7'],
+            progress: {
+              c101: 'done', c102: 'done', c103: 'done', c104: 'in_progress',
+              c301: 'done', c302: 'done', c303: 'done',
+              c401: 'done', c402: 'done', c403: 'done', c404: 'in_progress', c405: 'todo',
+              c601: 'done', c602: 'done', c603: 'in_progress', c604: 'todo',
+              c701: 'done', c702: 'done', c703: 'done', c704: 'todo'
+            }
+          },
+          {
+            id: 'st5',
+            name: 'שירה גולן',
+            phone: '053-5556677',
+            username: 'shira.g',
+            authType: 'google',
+            points: 30,
+            attendanceCount: 5,
+            lastActivityDays: 18,
+            presentTodayBySubject: {},
+            redeemedRewards: [],
+            subjectIds: ['s1', 's2', 's5', 's7'],
+            progress: {
+              c101: 'done', c102: 'todo', c103: 'todo', c104: 'todo',
+              c201: 'in_progress', c202: 'todo', c203: 'todo', c204: 'todo',
+              c501: 'todo', c502: 'todo', c503: 'todo',
+              c701: 'todo', c702: 'todo', c703: 'todo', c704: 'todo'
+            }
+          }
+        ]
+      };
+    }
+
+    // ==================== FIREBASE CONFIGURATION ====================
+    // הדבק כאן את מפתחות ה-Firebase שלך מתוך Firebase Console -> Project Settings
+    const firebaseConfig = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const isFirebaseConfigured = typeof firebase !== 'undefined' &&
+      firebaseConfig.apiKey &&
+      !firebaseConfig.apiKey.startsWith('YOUR_');
+
+    let fbAuth = null;
+    let fbDb = null;
+    let currentAuthUser = null; // { uid, name, email, role, profileId, mode: 'firebase'|'demo' }
+
+    if (isFirebaseConfigured) {
+      try {
+        firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      } catch (e) {
+        console.error('Firebase init error:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return createInitialData();
+    }
+
+    let state = loadState();
+
+    function computeStudentTeacherUids(student) {
+      const uids = new Set();
+      (student.subjectIds || []).forEach(subId => {
+        const sub = getSubjectById(subId);
+        if (sub) {
+          const t = state.teachers.find(tr => tr.id === sub.teacherId);
+          if (t && t.uid) uids.add(t.uid);
+          if (sub.teacherUid) uids.add(sub.teacherUid);
+        }
+      });
+      return Array.from(uids);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      if (isFirebaseConfigured && fbDb && currentAuthUser && currentAuthUser.mode === 'firebase') {
+        syncStateToFirestore().catch(err => console.warn('Firestore sync error:', err));
+      }
+    }
+
+    async function syncStateToFirestore() {
+      if (!fbDb || !currentAuthUser) return;
+      const role = currentAuthUser.role;
+      const batch = fbDb.batch();
+
+      if (role === 'admin') {
+        batch.set(fbDb.collection('settings').doc('global'), state.settings, { merge: true });
+        state.teachers.forEach(t => {
+          batch.set(fbDb.collection('teachers').doc(t.id), t, { merge: true });
+        });
+        state.subjects.forEach(sub => {
+          const t = state.teachers.find(tr => tr.id === sub.teacherId);
+          batch.set(fbDb.collection('subjects').doc(sub.id), { ...sub, teacherUid: t?.uid || sub.teacherUid || '' }, { merge: true });
+        });
+        state.students.forEach(st => {
+          batch.set(fbDb.collection('students').doc(st.id), { ...st, teacherUids: computeStudentTeacherUids(st) }, { merge: true });
+        });
+      } else if (role === 'teacher') {
+        state.subjects.filter(s => s.teacherId === state.activeTeacherId).forEach(sub => {
+          batch.set(fbDb.collection('subjects').doc(sub.id), sub, { merge: true });
+        });
+        state.students.filter(st => st.subjectIds.some(sid => getSubjectById(sid)?.teacherId === state.activeTeacherId)).forEach(st => {
+          batch.set(fbDb.collection('students').doc(st.id), { ...st, teacherUids: computeStudentTeacherUids(st) }, { merge: true });
+        });
+      }
+      await batch.commit();
+    }
+
+    async function loadFromFirestore(user) {
+      if (!fbDb || !user) return;
+      try {
+        const userDoc = await fbDb.collection('users').doc(user.uid).get();
+        const userData = userDoc.exists ? userDoc.data() : { role: 'student' };
+        const role = userData.role || 'student';
+
+        currentAuthUser = {
+          uid: user.uid,
+          name: userData.name || user.displayName || user.email,
+          email: user.email,
+          role,
+          profileId: userData.profileId || '',
+          mode: 'firebase'
+        };
+
+        const settingsSnap = await fbDb.collection('settings').doc('global').get();
+        if (settingsSnap.exists) state.settings = settingsSnap.data();
+
+        const teachersSnap = await fbDb.collection('teachers').get();
+        if (!teachersSnap.empty) state.teachers = teachersSnap.docs.map(d => d.data());
+
+        if (role === 'admin') {
+          const [subSnap, stSnap] = await Promise.all([
+            fbDb.collection('subjects').get(),
+            fbDb.collection('students').get()
+          ]);
+          if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
+          if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
+          state.currentRole = 'admin';
+        } else if (role === 'teacher') {
+          const [subSnap, stSnap] = await Promise.all([
+            fbDb.collection('subjects').where('teacherUid', '==', user.uid).get(),
+            fbDb.collection('students').where('teacherUids', 'array-contains', user.uid).get()
+          ]);
+          if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
+          if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
+          state.activeTeacherId = userData.profileId || state.teachers.find(t => t.uid === user.uid)?.id || state.activeTeacherId;
+          state.currentRole = 'teacher';
+        } else {
+          const stSnap = await fbDb.collection('students').where('uid', '==', user.uid).get();
+          if (!stSnap.empty) {
+            state.students = stSnap.docs.map(d => d.data());
+            state.activeStudentId = state.students[0].id;
+          }
+          const subSnap = await fbDb.collection('subjects').get();
+          if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
+          state.currentRole = 'student';
+        }
+        render();
+        showToast(`ברוך הבא, ${currentAuthUser.name}!`, 'success');
+      } catch (err) {
+        console.error('Error loading Firestore data:', err);
+        showToast('שגיאה בטעינת נתונים מ-Firestore. בדוק הרשאות.', 'error');
+      }
+    }
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(user => {
+        if (user) {
+          loadFromFirestore(user);
+        } else {
+          currentAuthUser = null;
+          render();
+        }
+      });
+    }
+
+    function openLoginModal() {
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">🔐 התחברות לפורטל היל״ה</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);">
+              ${isFirebaseConfigured ? 'מחובר ל-Firebase Auth (תלמידים, מורים ומנהל)' : 'מצב דמה מקומי פעיל (ניתן לבדוק התחברות או לחבר מפתחות Firebase)'}
+            </div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <button class="btn btn-outline" style="width:100%;margin-bottom:16px;font-weight:700;" onclick="loginWithGoogle()">
+            <span style="font-size:1.1rem;">G</span> התחברות מהירה באמצעות Google
+          </button>
+
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--text-muted);font-size:0.84rem;">
+            <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+            <span>או עם שם משתמש / אימייל וסיסמה</span>
+            <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">שם משתמש או אימייל</label>
+            <input type="text" class="form-input" id="loginUsername" placeholder="לדוגמה: noa.k או yael@hila.org.il" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">סיסמה</label>
+            <input type="password" class="form-input" id="loginPassword" placeholder="הזן סיסמה" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="loginWithCredentials()">התחבר</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    async function loginWithGoogle() {
+      if (isFirebaseConfigured && fbAuth) {
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await fbAuth.signInWithPopup(provider);
+          closeModal();
+        } catch (err) {
+          showToast('התחברות עם Google נכשלה: ' + err.message, 'error');
+        }
+      } else {
+        // Demo mode Google simulation
+        const demoStudent = state.students.find(s => s.authType === 'google') || state.students[0];
+        currentAuthUser = { uid: 'demo_google', name: demoStudent.name, role: 'student', profileId: demoStudent.id, mode: 'demo' };
+        state.activeStudentId = demoStudent.id;
+        state.currentRole = 'student';
+        closeModal();
+        render();
+        showToast(`התחברת במצב דמה עם Google בתור ${demoStudent.name}`, 'success');
+      }
+    }
+
+    async function loginWithCredentials() {
+      const rawUser = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!rawUser || !password) return showToast('נא למלא שם משתמש וסיסמה', 'error');
+
+      if (isFirebaseConfigured && fbAuth) {
+        const email = rawUser.includes('@') ? rawUser : `${rawUser}@hila.local`;
+        try {
+          await fbAuth.signInWithEmailAndPassword(email, password);
+          closeModal();
+        } catch (err) {
+          showToast('שם משתמש או סיסמה שגויים', 'error');
+        }
+      } else {
+        // Demo mode lookup
+        const st = state.students.find(s => s.username === rawUser || s.name === rawUser);
+        const tc = state.teachers.find(t => t.username === rawUser || t.email === rawUser || t.name === rawUser);
+        if (st) {
+          currentAuthUser = { uid: 'demo_' + st.id, name: st.name, role: 'student', profileId: st.id, mode: 'demo' };
+          state.activeStudentId = st.id;
+          state.currentRole = 'student';
+        } else if (tc) {
+          currentAuthUser = { uid: 'demo_' + tc.id, name: tc.name, role: 'teacher', profileId: tc.id, mode: 'demo' };
+          state.activeTeacherId = tc.id;
+          state.currentRole = 'teacher';
+        } else if (rawUser === 'admin') {
+          currentAuthUser = { uid: 'demo_admin', name: 'מנהל סניף', role: 'admin', mode: 'demo' };
+          state.currentRole = 'admin';
+        } else {
+          return showToast('משתמש לא נמצא במצב דמה (נסה noa.k, omer.d או admin)', 'error');
+        }
+        closeModal();
+        render();
+        showToast(`התחברת בהצלחה בתור ${currentAuthUser.name}`, 'success');
+      }
+    }
+
+    async function logoutUser() {
+      if (isFirebaseConfigured && fbAuth) {
+        await fbAuth.signOut();
+      }
+      currentAuthUser = null;
+      render();
+      showToast('התנתקת מהמערכת', 'warning');
+    }
+
+    function resetDemoData() {
+      state = createInitialData();
+      saveState();
+      render();
+      showToast('נתוני הדמה אופסו בהצלחה', 'success');
+    }
+
+    // Helpers
+    function getTeacherById(id) {
+      return state.teachers.find(t => t.id === id) || { name: 'לא משויך' };
+    }
+
+    function getStudentById(id) {
+      return state.students.find(s => s.id === id);
+    }
+
+    function getSubjectById(id) {
+      return state.subjects.find(s => s.id === id);
+    }
+
+    function calcTrackProgress(student, track) {
+      const subs = state.subjects.filter(s => s.track === track && student.subjectIds.includes(s.id));
+      let total = 0;
+      let done = 0;
+      subs.forEach(sub => {
+        sub.chunks.forEach(ch => {
+          total++;
+          if (student.progress[ch.id] === 'done') done++;
+        });
+      });
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+      return { total, done, pct };
+    }
+
+    function getNextRewardTier(points) {
+      const sorted = [...state.settings.rewardTiers].sort((a, b) => a.points - b.points);
+      const next = sorted.find(t => t.points > points);
+      const eligible = sorted.filter(t => t.points <= points);
+      return { next, eligible, sorted };
+    }
+
+    function formatDateHe(isoDate) {
+      if (!isoDate) return 'לא נקבע';
+      const [y, m, d] = isoDate.split('-');
+      if (!d) return isoDate;
+      return `${d}/${m}/${y}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      const icon = type === 'success' ? '✓' : type === 'warning' ? '!' : '✕';
+      el.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function switchRole(role) {
+      if (currentAuthUser && currentAuthUser.mode === 'firebase' && currentAuthUser.role !== 'admin' && currentAuthUser.role !== role) {
+        return showToast('אין לך הרשאה לעבור לתפקיד אחר', 'error');
+      }
+      state.currentRole = role;
+      if (role === 'teacher') {
+        const teacherSubs = state.subjects.filter(s => s.teacherId === state.activeTeacherId);
+        if (teacherSubs.length && !teacherSubs.some(s => s.id === state.teacherSelectedSubjectId)) {
+          state.teacherSelectedSubjectId = teacherSubs[0].id;
+        }
+      }
+      saveState();
+      render();
+    }
+
+    function renderTopbarControls() {
+      const box = document.getElementById('topbarControls');
+      const roleLocked = currentAuthUser && currentAuthUser.mode === 'firebase' && currentAuthUser.role !== 'admin';
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.role === state.currentRole);
+        btn.style.display = (roleLocked && btn.dataset.role !== currentAuthUser.role) ? 'none' : '';
+      });
+
+      let selectorHtml = '';
+      if (!roleLocked) {
+        if (state.currentRole === 'student') {
+          selectorHtml = `
+            <select class="context-select" aria-label="בחירת תלמיד לתצוגה" onchange="state.activeStudentId=this.value;saveState();render();">
+              ${state.students.map(s => `<option value="${s.id}" ${s.id === state.activeStudentId ? 'selected' : ''}>תלמיד: ${s.name}</option>`).join('')}
+            </select>
+          `;
+        } else if (state.currentRole === 'teacher') {
+          selectorHtml = `
+            <select class="context-select" aria-label="בחירת מורה לתצוגה" onchange="selectActiveTeacher(this.value)">
+              ${state.teachers.map(t => `<option value="${t.id}" ${t.id === state.activeTeacherId ? 'selected' : ''}>מורה: ${t.name}</option>`).join('')}
+            </select>
+          `;
+        }
+      }
+
+      const authBtn = currentAuthUser
+        ? `<button class="btn btn-outline btn-sm" onclick="logoutUser()">🚪 התנתק (${currentAuthUser.name})</button>`
+        : `<button class="btn btn-primary btn-sm" onclick="openLoginModal()">🔐 התחברות</button>`;
+
+      box.innerHTML = `
+        ${selectorHtml}
+        ${authBtn}
+        <button class="btn btn-outline btn-sm" onclick="resetDemoData()" title="איפוס נתוני דמה">↺ איפוס דמו</button>
+      `;
+    }
+
+    function selectActiveTeacher(teacherId) {
+      state.activeTeacherId = teacherId;
+      const teacherSubs = state.subjects.filter(s => s.teacherId === teacherId);
+      state.teacherSelectedSubjectId = teacherSubs.length ? teacherSubs[0].id : '';
+      saveState();
+      render();
+    }
+
+    // ==================== STUDENT VIEW (READ-ONLY) ====================
+    function renderStudentView() {
+      const student = getStudentById(state.activeStudentId) || state.students[0];
+      const p12 = calcTrackProgress(student, '12years');
+      const pBag = calcTrackProgress(student, 'bagrut');
+      const { next, eligible } = getNextRewardTier(student.points);
+
+      const targetPoints = next ? next.points : (eligible.length ? eligible[eligible.length - 1].points : 100);
+      const pctPoints = Math.min(100, Math.round((student.points / targetPoints) * 100));
+      const rewardLine = next
+        ? `צברת <strong class="tabular">${student.points}</strong> מתוך <strong class="tabular">${next.points}</strong> נקודות לשובר הבא: <strong>${next.name}</strong>`
+        : `כל הכבוד! הגעת ל-<strong class="tabular">${student.points}</strong> נקודות ועברת את כל מדרגות הפרסים!`;
+
+      const tabSubs = state.subjects.filter(s => s.track === state.studentTab && student.subjectIds.includes(s.id));
+
+      return `
+        <section class="card student-hero">
+          <div class="hero-top">
+            <div>
+              <h1 class="hero-title">שלום, ${student.name} 👋</h1>
+              <p class="hero-sub">כאן אפשר לעקוב אחר ההתקדמות שלך ב-12 שנות לימוד, בבגרויות ובצבירת הנקודות</p>
+            </div>
+            <span class="readonly-pill">🔒 פרופיל תלמיד (קריאה בלבד)</span>
+          </div>
+
+          <div class="gauges-row">
+            <div class="gauge-card">
+              <div class="gauge-circle" style="--pct:${p12.pct}">
+                <span class="gauge-value tabular">${p12.pct}%</span>
+              </div>
+              <div>
+                <div class="gauge-label">השלמת 12 שנות לימוד</div>
+                <div class="gauge-detail tabular">${p12.done} מתוך ${p12.total} יחידות הושלמו</div>
+              </div>
+            </div>
+
+            <div class="gauge-card">
+              <div class="gauge-circle" style="--pct:${pBag.pct}">
+                <span class="gauge-value tabular">${pBag.pct}%</span>
+              </div>
+              <div>
+                <div class="gauge-label">השלמת בגרויות</div>
+                <div class="gauge-detail tabular">${pBag.done} מתוך ${pBag.total} יחידות הושלמו</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card points-box">
+          <div class="points-header">
+            <div>
+              <div class="card-title">🏆 תיבת נקודות ומוטיבציה</div>
+              <p style="color:var(--text-secondary);font-size:0.95rem;margin-top:4px;">${rewardLine}</p>
+            </div>
+            <div class="points-balance">
+              <span class="points-num tabular">${student.points}</span>
+              <span style="font-weight:700;color:var(--text-secondary);">נקודות</span>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pctPoints}%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:0.84rem;color:var(--text-muted);">
+            <span>נוכחות מצטברת: <strong class="tabular">${student.attendanceCount}</strong> שיעורים</span>
+            ${eligible.length ? `<span class="badge badge-reward">🎁 זכאי/ת למימוש: ${eligible[eligible.length - 1].name} (פנה/י למורה למימוש)</span>` : ''}
+          </div>
+        </section>
+
+        <section>
+          <div class="tabs">
+            <button class="tab-btn ${state.studentTab === '12years' ? 'active' : ''}" onclick="state.studentTab='12years';saveState();render();">📘 12 שנות לימוד</button>
+            <button class="tab-btn ${state.studentTab === 'bagrut' ? 'active' : ''}" onclick="state.studentTab='bagrut';saveState();render();">📜 בגרויות</button>
+          </div>
+
+          ${tabSubs.length === 0 ? `
+            <div class="card empty-state">אין מקצועות משויכים במסלול זה עדיין.</div>
+          ` : `
+            <div class="grid-2">
+              ${tabSubs.map(sub => {
+                const teacher = getTeacherById(sub.teacherId);
+                const doneCount = sub.chunks.filter(c => student.progress[c.id] === 'done').length;
+                const subPct = sub.chunks.length ? Math.round((doneCount / sub.chunks.length) * 100) : 0;
+                return `
+                  <article class="card subject-card">
+                    <div class="card-header" style="margin-bottom:4px;">
+                      <div>
+                        <h2 class="card-title">${sub.name}</h2>
+                        <div class="subject-meta">
+                          <span>👩‍🏫 מורה: <strong>${teacher.name}</strong></span>
+                          <span>•</span>
+                          <span>📅 תאריך מבחן קרוב: <strong class="tabular">${formatDateHe(sub.examDate)}</strong></span>
+                        </div>
+                      </div>
+                      <span class="badge badge-primary tabular">${subPct}% הושלם</span>
+                    </div>
+
+                    <div class="progress-track progress-track-blue" style="margin:0;">
+                      <div class="progress-fill progress-fill-blue" style="width:${subPct}%"></div>
+                    </div>
+
+                    <div class="chunk-list">
+                      ${sub.chunks.map(ch => {
+                        const st = student.progress[ch.id] || 'todo';
+                        const statusMeta = st === 'done'
+                          ? { cls: 'icon-done', icon: '✓', badge: 'badge-success', text: 'הושלם' }
+                          : st === 'in_progress'
+                            ? { cls: 'icon-progress', icon: '◔', badge: 'badge-warning', text: 'בתהליך' }
+                            : { cls: 'icon-todo', icon: '○', badge: 'badge-neutral', text: 'טרם נלמד' };
+                        return `
+                          <div class="chunk-item">
+                            <div class="chunk-info">
+                              <span class="chunk-icon ${statusMeta.cls}">${statusMeta.icon}</span>
+                              <div>
+                                <div class="chunk-title">${ch.title}</div>
+                                <div class="chunk-type">${ch.type}</div>
+                              </div>
+                            </div>
+                            <span class="badge ${statusMeta.badge}">${statusMeta.text}</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    // ==================== TEACHER VIEW (SCOPED TO ASSIGNED STUDENTS/SUBJECTS) ====================
+    function renderTeacherView() {
+      const teacher = getTeacherById(state.activeTeacherId);
+      const mySubjects = state.subjects.filter(s => s.teacherId === teacher.id);
+
+      if (!mySubjects.length) {
+        return `<div class="card empty-state">למורה ${teacher.name} אין מקצועות משויכים כרגע. מנהל הסניף יכול לשייך מקצועות ותלמידים.</div>`;
+      }
+
+      const selectedSub = mySubjects.find(s => s.id === state.teacherSelectedSubjectId) || mySubjects[0];
+      const assignedStudents = state.students.filter(st => st.subjectIds.includes(selectedSub.id));
+
+      return `
+        <section class="card section-gap">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <h1 class="card-title" style="font-size:1.35rem;">👩‍🏫 אזור מורה: ${teacher.name}</h1>
+              <p style="color:var(--text-muted);font-size:0.92rem;">מוצגים רק המקצועות והתלמידים המשויכים אליך. בחר/י מקצוע לסימון נוכחות, התקדמות או ניהול סילבוס.</p>
+            </div>
+            <button class="btn btn-teal" onclick="openSyllabusModal('${selectedSub.id}')">
+              📚 ניהול נושאים ותאריכי מבחן למקצוע
+            </button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
+            <label class="form-label" style="margin:0;">בחר/י שיעור / מקצוע:</label>
+            <select class="context-select" style="min-width:260px;" onchange="state.teacherSelectedSubjectId=this.value;saveState();render();">
+              ${mySubjects.map(s => `
+                <option value="${s.id}" ${s.id === selectedSub.id ? 'selected' : ''}>
+                  ${s.name} (${s.track === '12years' ? '12 שנ״ל' : 'בגרות'})
+                </option>
+              `).join('')}
+            </select>
+            <span class="badge badge-primary">📅 מבחן קרוב: ${formatDateHe(selectedSub.examDate)}</span>
+            <span class="badge badge-neutral">יחידות בסילבוס: ${selectedSub.chunks.length}</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">⚡ מצב "סימון סוף שיעור" מהיר - ${selectedSub.name}</h2>
+            <span style="font-size:0.86rem;color:var(--text-muted);">סימון "נוכח" מזכה אוטומטית ב-${state.settings.attendancePoints} נק׳</span>
+          </div>
+
+          ${assignedStudents.length === 0 ? `
+            <div class="empty-state">אין תלמידים משויכים למקצוע זה.</div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם התלמיד/ה</th>
+                    <th>התקדמות במקצוע</th>
+                    <th>יתרת נקודות</th>
+                    <th>נוכחות בשיעור</th>
+                    <th>פעולות ומימוש פרס</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${assignedStudents.map(st => {
+                    const doneCnt = selectedSub.chunks.filter(c => st.progress[c.id] === 'done').length;
+                    const pct = selectedSub.chunks.length ? Math.round((doneCnt / selectedSub.chunks.length) * 100) : 0;
+                    const isPresent = !!(st.presentTodayBySubject && st.presentTodayBySubject[selectedSub.id]);
+                    const { eligible } = getNextRewardTier(st.points);
+                    return `
+                      <tr>
+                        <td><strong>${st.name}</strong></td>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:8px;">
+                            <div class="progress-track progress-track-blue" style="width:90px;margin:0;">
+                              <div class="progress-fill progress-fill-blue" style="width:${pct}%"></div>
+                            </div>
+                            <span class="tabular" style="font-weight:700;">${pct}%</span>
+                          </div>
+                        </td>
+                        <td><span class="badge badge-reward tabular">${st.points} נק׳</span></td>
+                        <td>
+                          <button class="btn btn-sm ${isPresent ? 'btn-success' : 'btn-outline'}" onclick="toggleAttendance('${st.id}', '${selectedSub.id}')">
+                            ${isPresent ? '✓ נוכח (סומן)' : 'סמן נוכח (+' + state.settings.attendancePoints + ')'}
+                          </button>
+                        </td>
+                        <td>
+                          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-primary btn-sm" onclick="openTeacherStudentModal('${st.id}', '${selectedSub.id}')">
+                              📝 כרטיס תלמיד וסימון חומר
+                            </button>
+                            ${eligible.length ? `
+                              <button class="btn btn-reward btn-sm" onclick="openRedeemModal('${st.id}')">
+                                🎁 סימון מימוש פרס
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function toggleAttendance(studentId, subjectId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      if (!st.presentTodayBySubject) st.presentTodayBySubject = {};
+      const pts = Number(state.settings.attendancePoints) || 0;
+      if (st.presentTodayBySubject[subjectId]) {
+        st.presentTodayBySubject[subjectId] = false;
+        st.points = Math.max(0, st.points - pts);
+        st.attendanceCount = Math.max(0, st.attendanceCount - 1);
+        showToast(`בוטל סימון נוכחות עבור ${st.name} (-${pts} נק׳)`, 'warning');
+      } else {
+        st.presentTodayBySubject[subjectId] = true;
+        st.points += pts;
+        st.attendanceCount += 1;
+        st.lastActivityDays = 0;
+        showToast(`סומן נוכח עבור ${st.name}! נוספו +${pts} נקודות נוכחות`, 'success');
+      }
+      saveState();
+      render();
+    }
+
+    function openTeacherStudentModal(studentId, subjectId) {
+      const st = getStudentById(studentId);
+      const sub = getSubjectById(subjectId);
+      if (!st || !sub) return;
+      const { eligible } = getNextRewardTier(st.points);
+
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">כרטיס התקדמות: ${st.name}</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);">מקצוע: ${sub.name} | יתרת נקודות: <strong class="tabular">${st.points}</strong></div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:14px;">
+            לחץ/י על כל יחידה כדי להחליף סטטוס (<strong>טרם נלמד → בתהליך → הושלם ✓</strong>). סימון "הושלם" מעניק בונוס נקודות אוטומטי!
+          </p>
+          <div class="chunk-list">
+            ${sub.chunks.map(ch => {
+              const cur = st.progress[ch.id] || 'todo';
+              const meta = cur === 'done'
+                ? { cls: 'icon-done', icon: '✓', badge: 'badge-success', text: 'הושלם' }
+                : cur === 'in_progress'
+                  ? { cls: 'icon-progress', icon: '◔', badge: 'badge-warning', text: 'בתהליך' }
+                  : { cls: 'icon-todo', icon: '○', badge: 'badge-neutral', text: 'טרם נלמד' };
+              return `
+                <div class="chunk-item clickable" onclick="cycleChunkStatus('${st.id}', '${sub.id}', '${ch.id}')">
+                  <div class="chunk-info">
+                    <span class="chunk-icon ${meta.cls}">${meta.icon}</span>
+                    <div>
+                      <div class="chunk-title">${ch.title}</div>
+                      <div class="chunk-type">${ch.type}</div>
+                    </div>
+                  </div>
+                  <span class="badge ${meta.badge}">${meta.text}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="modal-footer">
+          ${eligible.length ? `<button class="btn btn-reward" onclick="closeModal();openRedeemModal('${st.id}')">🎁 סימון מימוש פרס</button>` : ''}
+          <button class="btn btn-primary" onclick="closeModal()">סיום וסגירה</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function cycleChunkStatus(studentId, subjectId, chunkId) {
+      const st = getStudentById(studentId);
+      const sub = getSubjectById(subjectId);
+      const ch = sub?.chunks.find(c => c.id === chunkId);
+      if (!st || !ch) return;
+
+      const cur = st.progress[chunkId] || 'todo';
+      const next = cur === 'todo' ? 'in_progress' : cur === 'in_progress' ? 'done' : 'todo';
+      const bonus = ch.type === 'מבחן' ? Number(state.settings.examPoints) : Number(state.settings.chunkPoints);
+
+      st.progress[chunkId] = next;
+      st.lastActivityDays = 0;
+
+      if (next === 'done') {
+        st.points += bonus;
+        showToast(`"${ch.title}" הושלם עבור ${st.name}! (+${bonus} נק׳ בונוס)`, 'success');
+      } else if (cur === 'done' && next === 'todo') {
+        st.points = Math.max(0, st.points - bonus);
+        showToast(`הסטטוס של "${ch.title}" אופס (-${bonus} נק׳)`, 'warning');
+      } else {
+        showToast(`"${ch.title}" סומן כ"בתהליך"`, 'success');
+      }
+
+      saveState();
+      render();
+      openTeacherStudentModal(studentId, subjectId);
+    }
+
+    function openRedeemModal(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const { eligible } = getNextRewardTier(st.points);
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">🎁 מימוש פרס עבור ${st.name}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin-bottom:14px;">יתרת נקודות נוכחית: <strong class="tabular">${st.points} נקודות</strong>. בחר/י את השובר/פרס למימוש:</p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${eligible.map(tier => `
+              <div class="chunk-item">
+                <div>
+                  <div class="chunk-title">${tier.name}</div>
+                  <div class="chunk-type tabular">עלות מימוש: ${tier.points} נקודות</div>
+                </div>
+                <button class="btn btn-reward btn-sm" onclick="confirmRedeem('${st.id}', '${tier.id}')">אשר מימוש</button>
+              </div>
+            `).join('')}
+          </div>
+          ${st.redeemedRewards.length ? `
+            <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);">
+              <div class="form-label">פרסים שכבר מומשו:</div>
+              <ul style="padding-right:18px;font-size:0.88rem;color:var(--text-secondary);">
+                ${st.redeemedRewards.map(r => `<li>${r}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function confirmRedeem(studentId, tierId) {
+      const st = getStudentById(studentId);
+      const tier = state.settings.rewardTiers.find(t => t.id === tierId);
+      if (!st || !tier) return;
+      st.points = Math.max(0, st.points - tier.points);
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}`;
+      st.redeemedRewards.unshift(`${tier.name} (${dateStr})`);
+      saveState();
+      closeModal();
+      render();
+      showToast(`הפרס "${tier.name}" מומש בהצלחה עבור ${st.name}!`, 'success');
+    }
+
+    // ==================== SYLLABUS GENERATOR MODAL ====================
+    function openSyllabusModal(subjectId) {
+      const sub = getSubjectById(subjectId);
+      if (!sub) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">📚 מחולל סילבוס ותאריכי מבחן</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);">${sub.name} — כל שינוי מתעדכן מיד אצל התלמידים המשויכים</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">תאריך יעד למבחן הקרוב</label>
+            <div style="display:flex;gap:10px;">
+              <input type="date" class="form-input" id="sylExamDate" value="${sub.examDate || ''}" />
+              <button class="btn btn-primary" onclick="updateSubjectExamDate('${sub.id}')">עדכן תאריך</button>
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+
+          <div class="form-label" style="margin-bottom:8px;">יחידות לימוד, עבודות ומבחנים במקצוע:</div>
+          <div class="chunk-list" style="margin-bottom:16px;">
+            ${sub.chunks.map((ch, idx) => `
+              <div class="chunk-item" style="gap:8px;">
+                <input type="text" class="form-input" style="min-height:38px;flex:1;" value="${ch.title}" id="editChunkTitle_${ch.id}" />
+                <select class="form-select" style="min-height:38px;width:140px;" id="editChunkType_${ch.id}">
+                  <option value="נושא לימוד" ${ch.type === 'נושא לימוד' ? 'selected' : ''}>נושא לימוד</option>
+                  <option value="עבודה להגשה" ${ch.type === 'עבודה להגשה' ? 'selected' : ''}>עבודה להגשה</option>
+                  <option value="מבחן" ${ch.type === 'מבחן' ? 'selected' : ''}>מבחן</option>
+                </select>
+                <button class="btn btn-outline btn-sm" onclick="saveChunkEdit('${sub.id}', '${ch.id}')" title="שמור שינוי">💾</button>
+                <button class="btn btn-danger-soft btn-sm" onclick="deleteChunk('${sub.id}', '${ch.id}')" title="מחק יחידה">🗑️</button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="background:var(--surface-muted);padding:14px;border-radius:var(--radius-md);border:1px solid var(--border);">
+            <div class="form-label" style="margin-bottom:8px;">+ הוספת יחידת חומר / עבודה / מבחן חדשה</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" class="form-input" style="flex:1;min-width:180px;" id="newChunkTitle" placeholder="למשל: פונקציות ריבועיות - תרגול" />
+              <select class="form-select" style="width:150px;" id="newChunkType">
+                <option value="נושא לימוד">נושא לימוד</option>
+                <option value="עבודה להגשה">עבודה להגשה</option>
+                <option value="מבחן">מבחן</option>
+              </select>
+              <button class="btn btn-teal" onclick="addChunk('${sub.id}')">הוסף לסילבוס</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="closeModal()">סגירה</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function updateSubjectExamDate(subjectId) {
+      const sub = getSubjectById(subjectId);
+      const val = document.getElementById('sylExamDate').value;
+      if (!sub) return;
+      sub.examDate = val;
+      saveState();
+      render();
+      showToast(`תאריך המבחן של ${sub.name} עודכן אצל כל התלמידים`, 'success');
+    }
+
+    function saveChunkEdit(subjectId, chunkId) {
+      const sub = getSubjectById(subjectId);
+      const ch = sub?.chunks.find(c => c.id === chunkId);
+      if (!ch) return;
+      const newTitle = document.getElementById(`editChunkTitle_${chunkId}`).value.trim();
+      const newType = document.getElementById(`editChunkType_${chunkId}`).value;
+      if (!newTitle) return showToast('נא להזין שם ליחידה', 'error');
+      ch.title = newTitle;
+      ch.type = newType;
+      saveState();
+      render();
+      showToast('יחידת הלימוד עודכנה בהצלחה', 'success');
+    }
+
+    function deleteChunk(subjectId, chunkId) {
+      const sub = getSubjectById(subjectId);
+      if (!sub) return;
+      sub.chunks = sub.chunks.filter(c => c.id !== chunkId);
+      state.students.forEach(st => { delete st.progress[chunkId]; });
+      saveState();
+      render();
+      openSyllabusModal(subjectId);
+      showToast('היחידה הוסרה מהסילבוס ומרשימת התלמידים', 'warning');
+    }
+
+    function addChunk(subjectId) {
+      const sub = getSubjectById(subjectId);
+      const titleEl = document.getElementById('newChunkTitle');
+      const typeEl = document.getElementById('newChunkType');
+      const title = titleEl.value.trim();
+      if (!title) return showToast('נא להזין שם ליחידה החדשה', 'error');
+      const id = 'c' + Date.now();
+      sub.chunks.push({ id, title, type: typeEl.value });
+      saveState();
+      render();
+      openSyllabusModal(subjectId);
+      showToast(`"${title}" נוסף לסילבוס ועודכן אצל כל התלמידים המשויכים`, 'success');
+    }
+
+    // ==================== ADMIN VIEW ====================
+    function renderAdminView() {
+      const avg12 = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, '12years').pct, 0) / Math.max(1, state.students.length));
+      const avgBag = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, 'bagrut').pct, 0) / Math.max(1, state.students.length));
+      const totalPts = state.students.reduce((acc, s) => acc + s.points, 0);
+      const inactiveStudents = state.students.filter(s => s.lastActivityDays >= 10);
+
+      return `
+        <section class="card section-gap" style="padding:18px 22px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div>
+              <h1 class="card-title" style="font-size:1.35rem;">🛡️ ניהול סניף היל״ה (אדמין)</h1>
+              <p style="color:var(--text-muted);font-size:0.9rem;">דשבורד על-אזורי, ניהול משתמשים ושיוכים, הגדרות מנוע נקודות וייבוא/ייצוא אקסל</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="downloadSampleXlsx()">📄 הורד קובץ לדוגמה (.xlsx)</button>
+              <button class="btn btn-outline" onclick="triggerExcelImport()">📥 ייבוא מקובץ אקסל (.xlsx)</button>
+              <button class="btn btn-teal" onclick="exportExcelBackup()">📤 ייצוא גיבוי לאקסל (.xlsx)</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="tabs">
+          <button class="tab-btn ${state.adminTab === 'overview' ? 'active' : ''}" onclick="state.adminTab='overview';saveState();render();">📊 דשבורד על-אזורי</button>
+          <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ושיוכים</button>
+          <button class="tab-btn ${state.adminTab === 'points' ? 'active' : ''}" onclick="state.adminTab='points';saveState();render();">⚙️ מנוע נקודות ופרסים</button>
+        </div>
+
+        ${state.adminTab === 'overview' ? renderAdminOverview(avg12, avgBag, totalPts, inactiveStudents) : ''}
+        ${state.adminTab === 'users' ? renderAdminUsers() : ''}
+        ${state.adminTab === 'points' ? renderAdminPointsEngine() : ''}
+      `;
+    }
+
+    function renderAdminOverview(avg12, avgBag, totalPts, inactiveStudents) {
+      return `
+        <div class="grid-4 section-gap">
+          <div class="card stat-card">
+            <div class="stat-label">ממוצע השלמת 12 שנ״ל</div>
+            <div class="stat-val tabular" style="color:var(--primary);">${avg12}%</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">ממוצע השלמת בגרויות</div>
+            <div class="stat-val tabular" style="color:var(--teal);">${avgBag}%</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">תלמידים / מורים פעילים</div>
+            <div class="stat-val tabular" style="font-size:1.45rem;">${state.students.length} תלמידים · ${state.teachers.length} מורים</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">סה״כ נקודות בקופה</div>
+            <div class="stat-val tabular" style="color:var(--reward);">${totalPts}</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">⚠️ התראות: תלמידים שלא התקדמו לאחרונה</h2>
+              <span class="badge badge-danger tabular">${inactiveStudents.length} התראות</span>
+            </div>
+            ${inactiveStudents.length === 0 ? `
+              <div class="empty-state">כל התלמידים פעילים ומתקדמים כסדרם!</div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${inactiveStudents.map(st => `
+                  <div class="chunk-item" style="background:var(--danger-soft);border-color:#fecaca;">
+                    <div>
+                      <div class="chunk-title" style="color:#991b1b;">${st.name}</div>
+                      <div class="chunk-type" style="color:#b91c1c;">ללא התקדמות כבר ${st.lastActivityDays} ימים</div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="state.activeStudentId='${st.id}';switchRole('student');">צפה בפרופיל</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">🏆 מצב צבירת נקודות וזכאות לפרסים</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>תלמיד/ה</th>
+                    <th>נקודות</th>
+                    <th>יעד הבא / זכאות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.students.map(st => {
+                    const { next, eligible } = getNextRewardTier(st.points);
+                    return `
+                      <tr>
+                        <td><strong>${st.name}</strong></td>
+                        <td><span class="badge badge-reward tabular">${st.points}</span></td>
+                        <td>
+                          ${eligible.length
+                            ? `<span class="badge badge-success">זכאי: ${eligible[eligible.length - 1].name}</span>`
+                            : next
+                              ? `<span style="font-size:0.84rem;color:var(--text-muted);">חסרות ${next.points - st.points} נק׳ ל-${next.name}</span>`
+                              : '—'
+                          }
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderAdminUsers() {
+      return `
+        <div class="grid-2 section-gap">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">🎓 רשימת תלמידים ושיוך מקצועות</h2>
+              <button class="btn btn-primary btn-sm" onclick="openCreateUserModal('student')">+ תלמיד חדש</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם מלא</th>
+                    <th>התחברות</th>
+                    <th>מקצועות משויכים</th>
+                    <th>ניהול</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.students.map(st => `
+                    <tr>
+                      <td>
+                        <strong>${st.name}</strong>
+                        ${st.phone ? `<div class="tabular" style="font-size:0.78rem;color:var(--text-muted);">${st.phone}</div>` : ''}
+                      </td>
+                      <td>
+                        <span class="badge ${st.authType === 'google' ? 'badge-primary' : 'badge-neutral'}">
+                          ${st.authType === 'google' ? 'G Google' : '🔑 ' + st.username}
+                        </span>
+                      </td>
+                      <td class="tabular">${st.subjectIds.length} מקצועות</td>
+                      <td>
+                        <button class="btn btn-outline btn-sm" onclick="openAssignModal('${st.id}')">שייך מקצועות ומורים</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">👩‍🏫 רשימת מורים</h2>
+              <button class="btn btn-teal btn-sm" onclick="openCreateUserModal('teacher')">+ מורה חדש</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם המורה</th>
+                    <th>שיטת התחברות</th>
+                    <th>מקצועות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.teachers.map(t => {
+                    const cnt = state.subjects.filter(s => s.teacherId === t.id).length;
+                    return `
+                      <tr>
+                        <td><strong>${t.name}</strong></td>
+                        <td>
+                          <span class="badge ${t.authType === 'google' ? 'badge-primary' : 'badge-neutral'}">
+                            ${t.authType === 'google' ? 'G Google (' + (t.email || t.username) + ')' : '🔑 ' + t.username}
+                          </span>
+                        </td>
+                        <td class="tabular">${cnt} מקצועות</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function openCreateUserModal(roleType) {
+      const isStudent = roleType === 'student';
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">${isStudent ? '+ יצירת תלמיד חדש' : '+ יצירת מורה חדש'}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">שם מלא</label>
+            <input type="text" class="form-input" id="newUserName" placeholder="למשל: תמר כהן" />
+          </div>
+          ${isStudent ? `
+            <div class="form-group">
+              <label class="form-label">מספר טלפון (לזיהוי ואיחוד בייבוא אקסל)</label>
+              <input type="tel" class="form-input" id="newUserPhone" placeholder="050-0000000" />
+            </div>
+          ` : ''}
+          <div class="form-group">
+            <label class="form-label">שיטת התחברות</label>
+            <select class="form-select" id="newUserAuth" onchange="document.getElementById('pwWrap').style.display=this.value==='password'?'block':'none'">
+              <option value="google">קישור לחשבון Google</option>
+              <option value="password">שם משתמש וסיסמה</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">שם משתמש / אימייל Google</label>
+            <input type="text" class="form-input" id="newUserLogin" placeholder="user@gmail.com או שם משתמש" />
+          </div>
+          <div class="form-group" id="pwWrap" style="display:none;">
+            <label class="form-label">סיסמה ראשונית</label>
+            <input type="password" class="form-input" id="newUserPass" placeholder="הזן סיסמה" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="createUser('${roleType}')">צור משתמש</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function createUser(roleType) {
+      const name = document.getElementById('newUserName').value.trim();
+      const phone = roleType === 'student' ? (document.getElementById('newUserPhone')?.value.trim() || '') : '';
+      const authType = document.getElementById('newUserAuth').value;
+      const login = document.getElementById('newUserLogin').value.trim() || 'user.' + Math.floor(Math.random() * 90 + 10);
+      if (!name) return showToast('נא להזין שם מלא', 'error');
+
+      if (roleType === 'student') {
+        state.students.push({
+          id: 'st' + Date.now(),
+          name,
+          phone,
+          username: login,
+          authType,
+          points: 0,
+          attendanceCount: 0,
+          lastActivityDays: 0,
+          presentTodayBySubject: {},
+          redeemedRewards: [],
+          subjectIds: [],
+          progress: {}
+        });
+      } else {
+        state.teachers.push({
+          id: 't' + Date.now(),
+          name,
+          username: login,
+          authType,
+          email: login
+        });
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`המשתמש "${name}" נוצר בהצלחה!`, 'success');
+    }
+
+    function openAssignModal(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">שיוך מקצועות ומורים: ${st.name}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:14px;">סמן/י את המקצועות שבהם התלמיד/ה לומד/ת (כל מקצוע משויך למורה שלו):</p>
+          <div class="checkbox-grid">
+            ${state.subjects.map(sub => {
+              const teacher = getTeacherById(sub.teacherId);
+              const checked = st.subjectIds.includes(sub.id) ? 'checked' : '';
+              return `
+                <label class="check-card">
+                  <input type="checkbox" value="${sub.id}" class="assign-chk" ${checked} />
+                  <div>
+                    <div style="font-weight:700;font-size:0.9rem;">${sub.name}</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);">${teacher.name} • ${sub.track === '12years' ? '12 שנ״ל' : 'בגרות'}</div>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="saveStudentAssignments('${st.id}')">שמור שיוכים</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function saveStudentAssignments(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      const selected = Array.from(document.querySelectorAll('.assign-chk:checked')).map(el => el.value);
+      st.subjectIds = selected;
+      saveState();
+      closeModal();
+      render();
+      showToast(`השיוכים של ${st.name} עודכנו בהצלחה (${selected.length} מקצועות)`, 'success');
+    }
+
+    // ==================== POINTS ENGINE SETTINGS ====================
+    function renderAdminPointsEngine() {
+      const s = state.settings;
+      return `
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">⚙️ חוקי צבירת נקודות</h2>
+            </div>
+            <div class="form-group">
+              <label class="form-label">נקודות עבור נוכחות בשיעור</label>
+              <input type="number" min="0" class="form-input" id="cfgAttPts" value="${s.attendancePoints}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">נקודות עבור השלמת יחידת חומר / עבודה</label>
+              <input type="number" min="0" class="form-input" id="cfgChunkPts" value="${s.chunkPoints}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">נקודות עבור מעבר מבחן</label>
+              <input type="number" min="0" class="form-input" id="cfgExamPts" value="${s.examPoints}" />
+            </div>
+            <button class="btn btn-primary" onclick="savePointRules()">שמור הגדרות נקודות</button>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">🎁 מדרגות נקודות ושמות פרסים</h2>
+            </div>
+            <div class="chunk-list" style="margin-bottom:16px;">
+              ${s.rewardTiers.map(t => `
+                <div class="chunk-item" style="gap:8px;">
+                  <input type="number" class="form-input" style="width:95px;min-height:38px;" value="${t.points}" id="tierPts_${t.id}" />
+                  <input type="text" class="form-input" style="flex:1;min-height:38px;" value="${t.name}" id="tierName_${t.id}" />
+                  <button class="btn btn-outline btn-sm" onclick="updateTier('${t.id}')">💾</button>
+                  <button class="btn btn-danger-soft btn-sm" onclick="deleteTier('${t.id}')">🗑️</button>
+                </div>
+              `).join('')}
+            </div>
+
+            <div style="background:var(--surface-muted);padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+              <div class="form-label" style="margin-bottom:6px;">+ הוספת מדרגת פרס חדשה</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="number" class="form-input" style="width:100px;" id="newTierPts" placeholder="נקודות" />
+                <input type="text" class="form-input" style="flex:1;min-width:150px;" id="newTierName" placeholder="שם השובר / מתנה" />
+                <button class="btn btn-teal" onclick="addTier()">הוסף</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function savePointRules() {
+      state.settings.attendancePoints = Math.max(0, Number(document.getElementById('cfgAttPts').value) || 0);
+      state.settings.chunkPoints = Math.max(0, Number(document.getElementById('cfgChunkPts').value) || 0);
+      state.settings.examPoints = Math.max(0, Number(document.getElementById('cfgExamPts').value) || 0);
+      saveState();
+      render();
+      showToast('הגדרות מנוע הנקודות נשמרו בהצלחה!', 'success');
+    }
+
+    function updateTier(id) {
+      const tier = state.settings.rewardTiers.find(t => t.id === id);
+      if (!tier) return;
+      tier.points = Math.max(1, Number(document.getElementById(`tierPts_${id}`).value) || 100);
+      tier.name = document.getElementById(`tierName_${id}`).value.trim() || 'פרס';
+      saveState();
+      render();
+      showToast('מדרגת הפרס עודכנה בהצלחה', 'success');
+    }
+
+    function deleteTier(id) {
+      state.settings.rewardTiers = state.settings.rewardTiers.filter(t => t.id !== id);
+      saveState();
+      render();
+      showToast('מדרגת הפרס הוסרה', 'warning');
+    }
+
+    function addTier() {
+      const pts = Number(document.getElementById('newTierPts').value);
+      const name = document.getElementById('newTierName').value.trim();
+      if (!pts || !name) return showToast('נא למלא נקודות ושם פרס', 'error');
+      state.settings.rewardTiers.push({ id: 'r' + Date.now(), points: pts, name });
+      saveState();
+      render();
+      showToast(`מדרגת הפרס "${name}" נוספה!`, 'success');
+    }
+
+    // ==================== EXCEL (.XLSX) MULTI-TAB EXPORT & IMPORT (SheetJS) ====================
+    function sanitizeSheetName(name, usedNames) {
+      let clean = String(name || 'גיליון').replace(/[\\\/\?\*\[\]:]/g, ' ').trim();
+      if (!clean) clean = 'גיליון';
+      clean = clean.slice(0, 31);
+      let candidate = clean;
+      let idx = 2;
+      while (usedNames.has(candidate)) {
+        const suffix = `_${idx++}`;
+        candidate = clean.slice(0, 31 - suffix.length) + suffix;
+      }
+      usedNames.add(candidate);
+      return candidate;
+    }
+
+    function normalizePhone(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('972') && digits.length >= 11) {
+        digits = '0' + digits.slice(3);
+      }
+      return digits;
+    }
+
+    function normalizeName(name) {
+      return String(name || '').trim().replace(/\s+/g, ' ');
+    }
+
+    function exportExcelBackup() {
+      if (typeof XLSX === 'undefined') {
+        return showToast('ספריית האקסל עדיין נטענת או אינה זמינה במצב אופליין', 'error');
+      }
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      const usedNames = new Set();
+
+      // Sheet 1: סיכום תלמידים
+      const summaryRows = state.students.map(s => ({
+        'מזהה': s.id,
+        'שם מלא': s.name,
+        'טלפון': s.phone || '',
+        'שם משתמש': s.username || '',
+        'נקודות': s.points,
+        'שיעורי נוכחות': s.attendanceCount,
+        'אחוז 12 שנות לימוד': calcTrackProgress(s, '12years').pct + '%',
+        'אחוז בגרויות': calcTrackProgress(s, 'bagrut').pct + '%',
+        'מקצועות משויכים': s.subjectIds.map(id => getSubjectById(id)?.name || id).join(', '),
+        'פרסים שמומשו': (s.redeemedRewards || []).join('; ')
+      }));
+      const summarySheetName = sanitizeSheetName('סיכום תלמידים', usedNames);
+      const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+      wsSummary['!cols'] = [
+        { wch: 10 }, { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 10 },
+        { wch: 14 }, { wch: 18 }, { wch: 14 }, { wch: 36 }, { wch: 28 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSummary, summarySheetName);
+
+      // Per-subject sheets
+      state.subjects.forEach(sub => {
+        const teacher = getTeacherById(sub.teacherId);
+        const enrolled = state.students.filter(st => st.subjectIds.includes(sub.id));
+        const rows = enrolled.map(st => {
+          const doneCnt = sub.chunks.filter(c => st.progress[c.id] === 'done').length;
+          const pct = sub.chunks.length ? Math.round((doneCnt / sub.chunks.length) * 100) : 0;
+          const row = {
+            'שם מלא': st.name,
+            'טלפון': st.phone || '',
+            'מורה': teacher.name,
+            'תאריך מבחן': formatDateHe(sub.examDate),
+            'אחוז השלמה': pct + '%'
+          };
+          sub.chunks.forEach(ch => {
+            const stVal = st.progress[ch.id] || 'todo';
+            row[ch.title] = stVal === 'done' ? 'הושלם' : stVal === 'in_progress' ? 'בתהליך' : 'טרם נלמד';
+          });
+          return row;
+        });
+        if (rows.length === 0) {
+          const emptyRow = {
+            'שם מלא': '',
+            'טלפון': '',
+            'מורה': teacher.name,
+            'תאריך מבחן': formatDateHe(sub.examDate),
+            'אחוז השלמה': '0%'
+          };
+          sub.chunks.forEach(ch => { emptyRow[ch.title] = 'טרם נלמד'; });
+          rows.push(emptyRow);
+        }
+        const sheetName = sanitizeSheetName(sub.name, usedNames);
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws['!cols'] = [{ wch: 18 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, ...sub.chunks.map(() => ({ wch: 22 }))];
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      });
+
+      const fileName = `hila_backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`קובץ גיבוי רב-לשוני (${fileName}) יוצא והורד בהצלחה!`, 'success');
+    }
+
+    function downloadSampleXlsx() {
+      if (typeof XLSX === 'undefined') {
+        return showToast('ספריית האקסל עדיין נטענת או אינה זמינה', 'error');
+      }
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+
+      const mathRows = [
+        {
+          'שם מלא': 'נועה כהן',
+          'טלפון': '050-1112233',
+          'מורה': 'יעל שפירא',
+          'משוואות לינאריות וגרפים': 'הושלם',
+          'אחוזים ובעיות מילוליות': 'הושלם',
+          'פונקציות ריבועיות': 'טרם נלמד'
+        },
+        {
+          'שם מלא': 'ליאור חדד',
+          'טלפון': '058-7778899',
+          'מורה': 'יעל שפירא',
+          'משוואות לינאריות וגרפים': 'הושלם',
+          'אחוזים ובעיות מילוליות': 'בתהליך',
+          'פונקציות ריבועיות': 'טרם נלמד'
+        }
+      ];
+      const civicsRows = [
+        {
+          'שם מלא': 'ליאור חדד',
+          'טלפון': '0587778899',
+          'מורה': 'רונית ברק',
+          'יחידות שהושלמו': 'מגילת העצמאות, זכויות אדם',
+          'יחידות שנותרו': 'רשויות השלטון, מבחן מתכונת'
+        },
+        {
+          'שם מלא': 'נועה כהן',
+          'טלפון': '050-1112233',
+          'מורה': 'רונית ברק',
+          'יחידות שהושלמו': 'מגילת העצמאות',
+          'יחידות שנותרו': 'זכויות אדם, רשויות השלטון, מבחן מתכונת'
+        }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mathRows), 'מתמטיקה - השלמה');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(civicsRows), 'אזרחות - בגרות');
+      XLSX.writeFile(wb, 'hila_import_sample.xlsx');
+      showToast('קובץ אקסל לדוגמה (2 לשוניות) הורד למחשב!', 'success');
+    }
+
+    function triggerExcelImport() {
+      document.getElementById('excelFileInput').click();
+    }
+
+    let pendingImportData = null;
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        event.target.value = '';
+        return showToast('ספריית האקסל אינה זמינה. ודא חיבור לרשת.', 'error');
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          pendingImportData = parseWorkbookForPreview(wb, file.name);
+          openImportPreviewModal();
+        } catch (err) {
+          console.error(err);
+          showToast('שגיאה בקריאת קובץ האקסל. ודא שהקובץ תקין.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    function parseUnitStatusValue(val) {
+      const v = String(val || '').trim().toLowerCase();
+      if (!v) return null;
+      if (['הושלם', 'כן', 'v', '✓', '✔', '1', 'done', 'yes', 'true', 'עבר'].includes(v)) return 'done';
+      if (['בתהליך', 'in_progress', 'progress', 'חלקי'].includes(v)) return 'in_progress';
+      if (['טרם נלמד', 'לא', '0', 'todo', 'no', 'נותר', '-', 'false'].includes(v)) return 'todo';
+      return null;
+    }
+
+    function parseWorkbookForPreview(wb, fileName) {
+      const META_COLS = new Set([
+        'מזהה', 'שם מלא', 'שם התלמיד', 'שם', 'name',
+        'טלפון', 'מספר טלפון', 'נייד', 'phone',
+        'מורה', 'שם המורה', 'teacher',
+        'מסלול', 'track', 'תאריך מבחן', 'אחוז השלמה',
+        'יחידות שהושלמו', 'הושלם', 'completed',
+        'יחידות שנותרו', 'נותר', 'remaining'
+      ]);
+
+      const tabs = [];
+      wb.SheetNames.forEach((sheetName, idx) => {
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (!rows.length) return;
+
+        // Skip summary sheet automatically if there are other sheets
+        const isSummary = sheetName.trim() === 'סיכום תלמידים' && wb.SheetNames.length > 1;
+        const headers = Object.keys(rows[0]);
+
+        const findCol = (candidates) => headers.find(h => candidates.includes(h.trim().toLowerCase())) || headers.find(h => candidates.includes(h.trim()));
+        const nameCol = findCol(['שם מלא', 'שם התלמיד', 'שם', 'name']);
+        const phoneCol = findCol(['טלפון', 'מספר טלפון', 'נייד', 'phone']);
+        const teacherCol = findCol(['מורה', 'שם המורה', 'teacher']);
+        const completedCol = findCol(['יחידות שהושלמו', 'הושלם', 'completed']);
+        const remainingCol = findCol(['יחידות שנותרו', 'נותר', 'remaining']);
+
+        // Detect matrix unit columns
+        const matrixUnitCols = headers.filter(h => !META_COLS.has(h.trim()) && !META_COLS.has(h.trim().toLowerCase()));
+
+        // Detect teacher from rows or existing subject
+        const existingSub = state.subjects.find(s => normalizeName(s.name) === normalizeName(sheetName));
+        let detectedTeacherName = '';
+        if (teacherCol) {
+          const firstT = rows.find(r => String(r[teacherCol] || '').trim());
+          if (firstT) detectedTeacherName = normalizeName(firstT[teacherCol]);
+        }
+        let teacherId = existingSub ? existingSub.teacherId : (state.teachers[0]?.id || '');
+        if (detectedTeacherName) {
+          const matchedT = state.teachers.find(t => normalizeName(t.name) === detectedTeacherName);
+          if (matchedT) teacherId = matchedT.id;
+        }
+
+        const isBagrut = /בגרות|שאלון|מודול|אזרחות|היסטוריה/.test(sheetName);
+        const track = existingSub ? existingSub.track : (isBagrut ? 'bagrut' : '12years');
+
+        const parsedStudents = [];
+        const discoveredUnits = new Set(matrixUnitCols.map(c => normalizeName(c)).filter(Boolean));
+
+        rows.forEach(r => {
+          const rawName = nameCol ? normalizeName(r[nameCol]) : '';
+          const rawPhone = phoneCol ? String(r[phoneCol] || '').trim() : '';
+          if (!rawName && !rawPhone) return;
+
+          const unitStatuses = {};
+          // 1) Matrix columns
+          matrixUnitCols.forEach(col => {
+            const unitName = normalizeName(col);
+            if (!unitName) return;
+            const st = parseUnitStatusValue(r[col]);
+            if (st) {
+              unitStatuses[unitName] = st;
+              discoveredUnits.add(unitName);
+            }
+          });
+
+          // 2) Comma-separated completed units
+          if (completedCol && r[completedCol]) {
+            String(r[completedCol]).split(/[,;\n]+/).map(u => normalizeName(u)).filter(Boolean).forEach(u => {
+              unitStatuses[u] = 'done';
+              discoveredUnits.add(u);
+            });
+          }
+
+          // 3) Comma-separated remaining units
+          if (remainingCol && r[remainingCol]) {
+            String(r[remainingCol]).split(/[,;\n]+/).map(u => normalizeName(u)).filter(Boolean).forEach(u => {
+              if (!unitStatuses[u]) unitStatuses[u] = 'todo';
+              discoveredUnits.add(u);
+            });
+          }
+
+          parsedStudents.push({
+            name: rawName || `תלמיד (${rawPhone})`,
+            phone: rawPhone,
+            normPhone: normalizePhone(rawPhone),
+            normName: normalizeName(rawName),
+            unitStatuses
+          });
+        });
+
+        tabs.push({
+          id: 'tab_' + idx,
+          sheetName,
+          subjectName: normalizeName(sheetName),
+          include: !isSummary && parsedStudents.length > 0,
+          isSummary,
+          track,
+          teacherId,
+          detectedTeacherName,
+          units: Array.from(discoveredUnits),
+          students: parsedStudents
+        });
+      });
+
+      return { fileName, tabs };
+    }
+
+    function buildUnifiedStudentPreview(tabs) {
+      const unified = [];
+      const findInUnified = (normPhone, normName) => {
+        return unified.find(u =>
+          (normPhone && u.normPhone && u.normPhone === normPhone) ||
+          (normName && u.normName && u.normName === normName)
+        );
+      };
+
+      tabs.filter(t => t.include).forEach(tab => {
+        tab.students.forEach(st => {
+          let target = findInUnified(st.normPhone, st.normName);
+          if (!target) {
+            const existing = state.students.find(es =>
+              (st.normPhone && normalizePhone(es.phone) === st.normPhone) ||
+              (st.normName && normalizeName(es.name) === st.normName)
+            );
+            target = {
+              name: existing ? existing.name : st.name,
+              phone: st.phone || (existing?.phone || ''),
+              normPhone: st.normPhone || normalizePhone(existing?.phone),
+              normName: st.normName || normalizeName(existing?.name),
+              existingStudent: existing || null,
+              matchedBy: existing ? (st.normPhone && normalizePhone(existing.phone) === st.normPhone ? 'טלפון' : 'שם מלא') : null,
+              subjects: [],
+              doneCount: 0,
+              todoCount: 0
+            };
+            unified.push(target);
+          } else {
+            if (!target.phone && st.phone) {
+              target.phone = st.phone;
+              target.normPhone = st.normPhone;
+            }
+          }
+          if (!target.subjects.includes(tab.subjectName)) {
+            target.subjects.push(tab.subjectName);
+          }
+          Object.values(st.unitStatuses).forEach(v => {
+            if (v === 'done') target.doneCount++;
+            else target.todoCount++;
+          });
+        });
+      });
+
+      return unified;
+    }
+
+    function openImportPreviewModal() {
+      if (!pendingImportData) return;
+      const { fileName, tabs } = pendingImportData;
+      const unified = buildUnifiedStudentPreview(tabs);
+      const existingMatches = unified.filter(u => u.existingStudent).length;
+      const newStudents = unified.length - existingMatches;
+
+      const modal = document.getElementById('modalBox');
+      modal.style.maxWidth = '860px';
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">📥 תצוגה מקדימה לייבוא אקסל (${fileName})</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);">בדוק/י את הלשוניות, שיוך המורים ואיחוד התלמידים לפני אישור הייבוא</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+            <span class="badge badge-primary tabular">לשוניות בקובץ: ${tabs.length}</span>
+            <span class="badge badge-success tabular">תלמידים מאוחדים: ${unified.length}</span>
+            <span class="badge badge-warning tabular">קיימים במערכת (יאוחדו): ${existingMatches}</span>
+            <span class="badge badge-neutral tabular">תלמידים חדשים: ${newStudents}</span>
+          </div>
+
+          <div class="form-label" style="margin-bottom:8px;">1. הגדרת לשוניות / מקצועות ומורים:</div>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ייבא</th>
+                  <th>שם הלשונית / מקצוע</th>
+                  <th>מסלול</th>
+                  <th>מורה משויך</th>
+                  <th>תלמידים</th>
+                  <th>יחידות לימוד</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tabs.map((tab, i) => `
+                  <tr>
+                    <td>
+                      <input type="checkbox" ${tab.include ? 'checked' : ''} onchange="pendingImportData.tabs[${i}].include=this.checked;openImportPreviewModal();" />
+                    </td>
+                    <td>
+                      <input type="text" class="form-input" style="min-height:36px;min-width:150px;" value="${tab.subjectName}" onchange="pendingImportData.tabs[${i}].subjectName=this.value.trim()||pendingImportData.tabs[${i}].sheetName;openImportPreviewModal();" />
+                    </td>
+                    <td>
+                      <select class="form-select" style="min-height:36px;width:130px;" onchange="pendingImportData.tabs[${i}].track=this.value;">
+                        <option value="12years" ${tab.track === '12years' ? 'selected' : ''}>12 שנות לימוד</option>
+                        <option value="bagrut" ${tab.track === 'bagrut' ? 'selected' : ''}>בגרויות</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select class="form-select" style="min-height:36px;width:145px;" onchange="pendingImportData.tabs[${i}].teacherId=this.value;">
+                        ${state.teachers.map(t => `<option value="${t.id}" ${t.id === tab.teacherId ? 'selected' : ''}>${t.name}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td class="tabular">${tab.students.length}</td>
+                    <td class="tabular">${tab.units.length}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="form-label" style="margin-bottom:8px;">2. תצוגה מקדימה של איחוד תלמידים (${unified.length} פרופילים):</div>
+          <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>שם התלמיד/ה</th>
+                  <th>טלפון</th>
+                  <th>זיהוי ואיחוד</th>
+                  <th>מקצועות משויכים</th>
+                  <th>הושלמו / נותרו</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${unified.length === 0 ? `
+                  <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">לא נבחרו לשוניות עם תלמידים לייבוא</td></tr>
+                ` : unified.map(u => `
+                  <tr>
+                    <td><strong>${u.name}</strong></td>
+                    <td class="tabular">${u.phone || '—'}</td>
+                    <td>
+                      ${u.existingStudent
+                        ? `<span class="badge badge-success">אוחד (${u.matchedBy})</span>`
+                        : `<span class="badge badge-primary">חדש</span>`}
+                    </td>
+                    <td>${u.subjects.join(', ')}</td>
+                    <td class="tabular">
+                      <span class="badge badge-success">${u.doneCount} הושלמו</span>
+                      <span class="badge badge-neutral">${u.todoCount} נותרו</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-teal" onclick="confirmXlsxImport()" ${unified.length === 0 ? 'disabled' : ''}>✓ אשר ובצע ייבוא (${unified.length} תלמידים)</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function confirmXlsxImport() {
+      if (!pendingImportData) return;
+      const includedTabs = pendingImportData.tabs.filter(t => t.include);
+      let createdStudents = 0;
+      let updatedStudents = 0;
+      let createdSubjects = 0;
+
+      includedTabs.forEach((tab, tIdx) => {
+        // Find or create subject
+        let sub = state.subjects.find(s => normalizeName(s.name) === normalizeName(tab.subjectName));
+        if (!sub) {
+          sub = {
+            id: 's' + Date.now() + '_' + tIdx,
+            name: tab.subjectName,
+            track: tab.track,
+            teacherId: tab.teacherId,
+            examDate: '2027-02-15',
+            chunks: []
+          };
+          state.subjects.push(sub);
+          createdSubjects++;
+        } else {
+          sub.teacherId = tab.teacherId;
+          sub.track = tab.track;
+        }
+
+        // Ensure all discovered units exist in sub.chunks
+        const unitMap = {};
+        tab.units.forEach((unitTitle, uIdx) => {
+          let ch = sub.chunks.find(c => normalizeName(c.title) === normalizeName(unitTitle));
+          if (!ch) {
+            const type = /מבחן|מתכונת/.test(unitTitle) ? 'מבחן' : /עבודה|מטלה|חיבור/.test(unitTitle) ? 'עבודה להגשה' : 'נושא לימוד';
+            ch = { id: 'c' + Date.now() + '_' + tIdx + '_' + uIdx, title: unitTitle, type };
+            sub.chunks.push(ch);
+          }
+          unitMap[unitTitle] = ch.id;
+        });
+
+        // Merge students
+        tab.students.forEach((rowSt, sIdx) => {
+          let target = state.students.find(es =>
+            (rowSt.normPhone && normalizePhone(es.phone) === rowSt.normPhone) ||
+            (rowSt.normName && normalizeName(es.name) === rowSt.normName)
+          );
+          if (!target) {
+            target = {
+              id: 'st' + Date.now() + '_' + tIdx + '_' + sIdx,
+              name: rowSt.name,
+              phone: rowSt.phone,
+              username: 'st.' + Math.floor(Math.random() * 900 + 100),
+              authType: 'password',
+              points: 0,
+              attendanceCount: 0,
+              lastActivityDays: 0,
+              presentTodayBySubject: {},
+              redeemedRewards: [],
+              subjectIds: [],
+              progress: {}
+            };
+            state.students.push(target);
+            createdStudents++;
+          } else {
+            if (!target.phone && rowSt.phone) target.phone = rowSt.phone;
+            updatedStudents++;
+          }
+
+          if (!target.subjectIds.includes(sub.id)) {
+            target.subjectIds.push(sub.id);
+          }
+
+          Object.entries(rowSt.unitStatuses).forEach(([unitTitle, status]) => {
+            const chunkId = unitMap[unitTitle];
+            if (chunkId) {
+              target.progress[chunkId] = status;
+            }
+          });
+        });
+      });
+
+      pendingImportData = null;
+      saveState();
+      closeModal();
+      render();
+      showToast(`הייבוא הושלם! (${createdStudents} תלמידים חדשים, ${updatedStudents} שיוכים אוחדו, ${createdSubjects} מקצועות נוספו)`, 'success');
+    }
+
+    function closeModal() {
+      const box = document.getElementById('modalBox');
+      if (box) box.style.maxWidth = '';
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function render() {
+      renderTopbarControls();
+      const root = document.getElementById('appRoot');
+      if (state.currentRole === 'student') {
+        root.innerHTML = renderStudentView();
+      } else if (state.currentRole === 'teacher') {
+        root.innerHTML = renderTeacherView();
+      } else {
+        root.innerHTML = renderAdminView();
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
