@@ -3275,6 +3275,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('student', '${st.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('student', '${st.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('student', '${st.id}')">🔀 תפקיד</button>
+                          <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('student', '${st.id}')" title="מחק תלמיד">🗑️ מחק</button>
                         </div>
                       </td>
                     </tr>
@@ -3322,6 +3323,7 @@
                             <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('teacher', '${t.id}')">📋 העתק</button>
                             <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('teacher', '${t.id}')">🔄 קוד חדש</button>
                             <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('teacher', '${t.id}')">🔀 תפקיד</button>
+                            <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('teacher', '${t.id}')" title="מחק מורה">🗑️ מחק</button>
                           </div>
                         </td>
                       </tr>
@@ -3363,6 +3365,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('counselor', '${c.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('counselor', '${c.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('counselor', '${c.id}')">🔀 תפקיד</button>
+                          <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('counselor', '${c.id}')" title="מחק מדריך">🗑️ מחק</button>
                         </div>
                       </td>
                     </tr>
@@ -3403,6 +3406,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('branchAdmin', '${a.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('branchAdmin', '${a.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('branchAdmin', '${a.id}')">🔀 תפקיד</button>
+                          <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('branchAdmin', '${a.id}')" title="מחק מנהל סניף">🗑️ מחק</button>
                         </div>
                       </td>
                     </tr>
@@ -3413,6 +3417,47 @@
           </section>
         ` : ''}
       `;
+    }
+
+    async function deleteUserAccount(roleType, userId) {
+      const userObj = findUserByRoleAndId(roleType, userId);
+      if (!userObj) return;
+      const labelMap = { student: 'התלמיד/ה', teacher: 'המורה', counselor: 'המדריך/ה', branchAdmin: 'מנהל/ת הסניף' };
+      if (!confirm(`האם למחוק את ${labelMap[roleType] || 'המשתמש'} "${userObj.name}" לצמיתות?`)) {
+        return;
+      }
+
+      const colMap = { student: 'students', teacher: 'teachers', counselor: 'counselors', branchAdmin: 'branchAdmins' };
+      const arrMap = { student: state.students, teacher: state.teachers, counselor: state.counselors, branchAdmin: state.branchAdmins };
+      const arr = arrMap[roleType];
+      if (arr) {
+        const idx = arr.findIndex(u => u.id === userId);
+        if (idx !== -1) arr.splice(idx, 1);
+      }
+      if (roleType === 'student' && state.activeStudentId === userId) {
+        state.activeStudentId = state.students[0]?.id || '';
+      }
+      if (roleType === 'teacher' && state.activeTeacherId === userId) {
+        ensureTeacherSelection();
+      }
+
+      if (isFirebaseConfigured && fbDb) {
+        const colName = colMap[roleType];
+        if (colName) {
+          fbDb.collection(colName).doc(userId).delete().catch(() => {});
+        }
+        const np = normalizePhone(userObj.phone);
+        if (np && userObj.activationCode) {
+          fbDb.collection('activations').doc(`${np}_${userObj.activationCode}`).delete().catch(() => {});
+        }
+        if (userObj.uid) {
+          fbDb.collection('users').doc(userObj.uid).delete().catch(() => {});
+        }
+      }
+
+      saveState();
+      render();
+      showToast(`"${userObj.name}" נמחק מהמערכת`, 'warning');
     }
 
     function openChangeRoleModal(currentType, userId) {
