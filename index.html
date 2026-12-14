@@ -1350,6 +1350,19 @@
       return '972' + digits;
     }
 
+    function getTodayKey() {
+      return new Date().toLocaleDateString('en-CA');
+    }
+
+    function getTodayAttendanceStatus(st, subjectId) {
+      const entry = st?.presentTodayBySubject?.[subjectId];
+      if (!entry) return '';
+      if (typeof entry === 'object' && entry.date === getTodayKey()) {
+        return entry.status || '';
+      }
+      return '';
+    }
+
     function createEmptyState() {
       return {
         currentRole: 'student',
@@ -1357,12 +1370,13 @@
         activeTeacherId: '',
         studentTab: '12years',
         adminTab: 'overview',
-        adminUsersSubTab: 'students',
+        adminUsersSubTab: 'all',
         notesFilterStudent: '',
         notesFilterAuthor: '',
         teacherSelectedSubjectId: '',
         settings: {
           attendancePoints: 10,
+          partialAttendancePoints: 5,
           chunkPoints: 15,
           examPoints: 25,
           rewardTiers: [
@@ -1380,12 +1394,16 @@
     }
 
     function ensureStateDefaults() {
+      if (!state.settings) state.settings = {};
+      if (typeof state.settings.partialAttendancePoints !== 'number') {
+        state.settings.partialAttendancePoints = 5;
+      }
       if (!Array.isArray(state.teachers)) state.teachers = [];
       if (!Array.isArray(state.counselors)) state.counselors = [];
       if (!Array.isArray(state.branchAdmins)) state.branchAdmins = [];
       if (!Array.isArray(state.subjects)) state.subjects = [];
       if (!Array.isArray(state.students)) state.students = [];
-      if (!state.adminUsersSubTab) state.adminUsersSubTab = 'students';
+      if (!state.adminUsersSubTab) state.adminUsersSubTab = 'all';
       state.teachers.forEach(t => {
         if (!t.activationCode) t.activationCode = generateActivationCode();
       });
@@ -1603,26 +1621,23 @@
         let profileId = userData?.profileId || '';
 
         if (!roles.length) {
-          const matchedTeacher = state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid);
+          const matchedTeacher = state.teachers.find(t => t.uid === user.uid && t.codeLocked);
           if (matchedTeacher) {
             roles = ['teacher'];
             profileId = matchedTeacher.id;
           }
         }
 
-        // Check if user is a student already linked by uid/email
+        // Only auto-enter if already linked by uid + codeLocked
         if (!roles.length) {
-          let stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get().catch(() => ({ empty: true, docs: [] }));
-          if (stCheck.empty && userEmail) {
-            stCheck = await fbDb.collection('students').where('email', '==', userEmail).get().catch(() => ({ empty: true, docs: [] }));
-          }
-          if (!stCheck.empty) {
+          const stCheck = await fbDb.collection('students').where('uid', '==', user.uid).get().catch(() => ({ empty: true, docs: [] }));
+          if (!stCheck.empty && stCheck.docs[0].data()?.codeLocked) {
             roles = ['student'];
             profileId = stCheck.docs[0].id;
           }
         }
 
-        // Unlinked first-time user -> show activation screen (phone + 4-digit code)
+        // Unlinked first-time user -> always require phone + 4-digit activation code
         if (!roles.length) {
           pendingActivationUser = user;
           currentAuthUser = null;
@@ -2329,7 +2344,7 @@
         <section class="card">
           <div class="card-header">
             <h2 class="card-title">⚡ מצב "סימון סוף שיעור" מהיר - ${selectedSub.name}</h2>
-            <span style="font-size:0.86rem;color:var(--text-muted);">סימון "נוכח" מזכה אוטומטית ב-${state.settings.attendancePoints} נק׳ ומאפס רצף היעדרויות</span>
+            <span style="font-size:0.86rem;color:var(--text-muted);">נוכחות מלאה (+${state.settings.attendancePoints} נק׳) · נוכחות חלקית (+${state.settings.partialAttendancePoints ?? 5} נק׳) · מתאפס אוטומטית כל יום</span>
           </div>
 
           ${assignedStudents.length === 0 ? `
@@ -2342,7 +2357,7 @@
                     <th>שם התלמיד/ה וטלפון</th>
                     <th>התקדמות במקצוע</th>
                     <th>יתרת נקודות</th>
-                    <th>נוכחות בשיעור</th>
+                    <th>נוכחות היום (${new Date().toLocaleDateString('he-IL')})</th>
                     <th>פעולות, הערות והזמנה</th>
                   </tr>
                 </thead>
@@ -2350,7 +2365,9 @@
                   ${assignedStudents.map(st => {
                     const doneCnt = selectedSub.chunks.filter(c => st.progress[c.id] === 'done').length;
                     const pct = selectedSub.chunks.length ? Math.round((doneCnt / selectedSub.chunks.length) * 100) : 0;
-                    const isPresent = !!(st.presentTodayBySubject && st.presentTodayBySubject[selectedSub.id]);
+                    const todayStatus = getTodayAttendanceStatus(st, selectedSub.id);
+                    const fullPts = Number(state.settings.attendancePoints) || 0;
+                    const partPts = Number(state.settings.partialAttendancePoints ?? 5) || 0;
                     const { eligible } = getNextRewardTier(st.points);
                     return `
                       <tr>
@@ -2372,10 +2389,13 @@
                         <td><span class="badge badge-reward tabular">${st.points} נק׳</span></td>
                         <td>
                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button class="btn btn-sm ${isPresent ? 'btn-success' : 'btn-outline'}" onclick="toggleAttendance('${st.id}', '${selectedSub.id}')">
-                              ${isPresent ? '✓ נוכח (סומן)' : 'סמן נוכח (+' + state.settings.attendancePoints + ')'}
+                            <button class="btn btn-sm ${todayStatus === 'full' ? 'btn-success' : 'btn-outline'}" onclick="setDailyAttendance('${st.id}', '${selectedSub.id}', 'full')">
+                              ${todayStatus === 'full' ? '✓ נוכח מלא' : 'נוכח (+' + fullPts + ')'}
                             </button>
-                            <button class="btn btn-sm btn-danger-soft" onclick="markStudentAbsent('${st.id}')" title="סמן היעדרות (רצף נוכחי: ${st.consecutiveAbsences || 0})">
+                            <button class="btn btn-sm ${todayStatus === 'partial' ? 'btn-reward' : 'btn-outline'}" onclick="setDailyAttendance('${st.id}', '${selectedSub.id}', 'partial')" title="הגיע באיחור / לזמן קצר">
+                              ${todayStatus === 'partial' ? '◔ נוכח חלקי' : 'חלקי (+' + partPts + ')'}
+                            </button>
+                            <button class="btn btn-sm ${todayStatus === 'absent' ? 'btn-danger' : 'btn-danger-soft'}" onclick="setDailyAttendance('${st.id}', '${selectedSub.id}', 'absent')" title="סמן היעדרות (רצף נוכחי: ${st.consecutiveAbsences || 0})">
                               ✗ נעדר (${st.consecutiveAbsences || 0})
                             </button>
                           </div>
@@ -2406,39 +2426,60 @@
       `;
     }
 
-    function toggleAttendance(studentId, subjectId) {
+    function setDailyAttendance(studentId, subjectId, targetStatus) {
       const st = getStudentById(studentId);
       if (!st) return;
       if (!st.presentTodayBySubject) st.presentTodayBySubject = {};
-      const pts = Number(state.settings.attendancePoints) || 0;
-      if (st.presentTodayBySubject[subjectId]) {
-        st.presentTodayBySubject[subjectId] = false;
-        st.points = Math.max(0, st.points - pts);
-        st.attendanceCount = Math.max(0, st.attendanceCount - 1);
-        showToast(`בוטל סימון נוכחות עבור ${st.name} (-${pts} נק׳)`, 'warning');
-      } else {
-        st.presentTodayBySubject[subjectId] = true;
-        st.points += pts;
-        st.attendanceCount += 1;
+
+      const fullPts = Number(state.settings.attendancePoints) || 0;
+      const partPts = Number(state.settings.partialAttendancePoints ?? 5) || 0;
+      const ptsFor = s => (s === 'full' ? fullPts : s === 'partial' ? partPts : 0);
+
+      const prevStatus = getTodayAttendanceStatus(st, subjectId);
+      const nextStatus = prevStatus === targetStatus ? '' : targetStatus;
+
+      const deltaPts = ptsFor(nextStatus) - ptsFor(prevStatus);
+      st.points = Math.max(0, (st.points || 0) + deltaPts);
+
+      const wasPresent = prevStatus === 'full' || prevStatus === 'partial';
+      const isNowPresent = nextStatus === 'full' || nextStatus === 'partial';
+      if (!wasPresent && isNowPresent) {
+        st.attendanceCount = (st.attendanceCount || 0) + 1;
         st.lastActivityDays = 0;
         st.consecutiveAbsences = 0;
-        showToast(`סומן נוכח עבור ${st.name}! נוספו +${pts} נקודות נוכחות`, 'success');
+      } else if (wasPresent && !isNowPresent) {
+        st.attendanceCount = Math.max(0, (st.attendanceCount || 0) - 1);
       }
-      saveState();
-      render();
-    }
 
-    function markStudentAbsent(studentId) {
-      const st = getStudentById(studentId);
-      if (!st) return;
-      st.consecutiveAbsences = (st.consecutiveAbsences || 0) + 1;
+      if (prevStatus !== 'absent' && nextStatus === 'absent') {
+        st.consecutiveAbsences = (st.consecutiveAbsences || 0) + 1;
+      } else if (prevStatus === 'absent' && nextStatus !== 'absent') {
+        st.consecutiveAbsences = Math.max(0, (st.consecutiveAbsences || 0) - 1);
+      }
+
+      if (nextStatus) {
+        st.presentTodayBySubject[subjectId] = { date: getTodayKey(), status: nextStatus };
+      } else {
+        delete st.presentTodayBySubject[subjectId];
+      }
+
+      if (nextStatus === 'full') {
+        showToast(`סומן נוכח מלא עבור ${st.name} (+${fullPts} נק׳)`, 'success');
+      } else if (nextStatus === 'partial') {
+        showToast(`סומן נוכח חלקי עבור ${st.name} (+${partPts} נק׳)`, 'success');
+      } else if (nextStatus === 'absent') {
+        showToast(
+          st.consecutiveAbsences >= 5
+            ? `התראה: ${st.name} נעדר ${st.consecutiveAbsences} שיעורים ברצף!`
+            : `נרשמה היעדרות עבור ${st.name} (רצף: ${st.consecutiveAbsences})`,
+          st.consecutiveAbsences >= 5 ? 'error' : 'warning'
+        );
+      } else {
+        showToast(`סימון הנוכחות של ${st.name} להיום בוטל`, 'warning');
+      }
+
       saveState();
       render();
-      if (st.consecutiveAbsences >= 5) {
-        showToast(`התראה: ${st.name} נעדר ${st.consecutiveAbsences} שיעורים ברצף!`, 'error');
-      } else {
-        showToast(`נרשמה היעדרות עבור ${st.name} (רצף: ${st.consecutiveAbsences})`, 'warning');
-      }
     }
 
     function openTeacherStudentModal(studentId, subjectId) {
@@ -3605,13 +3646,17 @@
             <div class="card-header">
               <h2 class="card-title">⚙️ חוקי צבירת נקודות</h2>
             </div>
-            <div class="grid-3">
+            <div class="grid-4">
               <div class="form-group">
-                <label class="form-label">נקודות עבור נוכחות בשיעור</label>
+                <label class="form-label">נקודות לנוכחות מלאה</label>
                 <input type="number" min="0" class="form-input" id="cfgAttPts" value="${s.attendancePoints}" />
               </div>
               <div class="form-group">
-                <label class="form-label">נקודות עבור השלמת יחידת חומר / עבודה</label>
+                <label class="form-label">נקודות לנוכחות חלקית (5 דק׳ / איחור)</label>
+                <input type="number" min="0" class="form-input" id="cfgPartialAttPts" value="${s.partialAttendancePoints ?? 5}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">נקודות עבור השלמת יחידת חומר</label>
                 <input type="number" min="0" class="form-input" id="cfgChunkPts" value="${s.chunkPoints}" />
               </div>
               <div class="form-group">
@@ -3627,6 +3672,7 @@
 
     function savePointRules() {
       state.settings.attendancePoints = Math.max(0, Number(document.getElementById('cfgAttPts').value) || 0);
+      state.settings.partialAttendancePoints = Math.max(0, Number(document.getElementById('cfgPartialAttPts').value) || 0);
       state.settings.chunkPoints = Math.max(0, Number(document.getElementById('cfgChunkPts').value) || 0);
       state.settings.examPoints = Math.max(0, Number(document.getElementById('cfgExamPts').value) || 0);
       saveState();
