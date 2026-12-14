@@ -80,9 +80,9 @@
     }
 
     .topbar-inner {
-      max-width: 1280px;
+      max-width: 100%;
       margin: 0 auto;
-      padding: 12px 20px;
+      padding: 12px 28px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -184,9 +184,9 @@
 
     /* Main Container */
     .container {
-      max-width: 1280px;
+      max-width: 100%;
       margin: 0 auto;
-      padding: 24px 20px 60px;
+      padding: 24px 28px 60px;
     }
 
     /* Cards & Surfaces */
@@ -1208,6 +1208,18 @@
       return Array.from(uids);
     }
 
+    function computeStudentTeacherEmails(student) {
+      const emails = new Set();
+      (student.subjectIds || []).forEach(subId => {
+        const sub = getSubjectById(subId);
+        if (sub) {
+          const t = state.teachers.find(tr => tr.id === sub.teacherId);
+          if (t && t.email) emails.add(t.email.toLowerCase());
+        }
+      });
+      return Array.from(emails);
+    }
+
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1225,21 +1237,33 @@
       if (role === 'admin') {
         batch.set(fbDb.collection('settings').doc('global'), state.settings, { merge: true });
         state.teachers.forEach(t => {
-          batch.set(fbDb.collection('teachers').doc(t.id), t, { merge: true });
+          const email = (t.email || (t.username && t.username.includes('@') ? t.username : `${t.username}@hila.local`)).toLowerCase();
+          batch.set(fbDb.collection('teachers').doc(t.id), { ...t, email }, { merge: true });
         });
         state.subjects.forEach(sub => {
           const t = state.teachers.find(tr => tr.id === sub.teacherId);
-          batch.set(fbDb.collection('subjects').doc(sub.id), { ...sub, teacherUid: t?.uid || sub.teacherUid || '' }, { merge: true });
+          const teacherEmail = t?.email ? t.email.toLowerCase() : '';
+          batch.set(fbDb.collection('subjects').doc(sub.id), { ...sub, teacherUid: t?.uid || sub.teacherUid || '', teacherEmail }, { merge: true });
         });
         state.students.forEach(st => {
-          batch.set(fbDb.collection('students').doc(st.id), { ...st, teacherUids: computeStudentTeacherUids(st) }, { merge: true });
+          const email = (st.email || (st.username && st.username.includes('@') ? st.username : `${st.username}@hila.local`)).toLowerCase();
+          batch.set(fbDb.collection('students').doc(st.id), {
+            ...st,
+            email,
+            teacherUids: computeStudentTeacherUids(st),
+            teacherEmails: computeStudentTeacherEmails(st)
+          }, { merge: true });
         });
       } else if (role === 'teacher') {
         state.subjects.filter(s => s.teacherId === state.activeTeacherId).forEach(sub => {
           batch.set(fbDb.collection('subjects').doc(sub.id), sub, { merge: true });
         });
         state.students.filter(st => st.subjectIds.some(sid => getSubjectById(sid)?.teacherId === state.activeTeacherId)).forEach(st => {
-          batch.set(fbDb.collection('students').doc(st.id), { ...st, teacherUids: computeStudentTeacherUids(st) }, { merge: true });
+          batch.set(fbDb.collection('students').doc(st.id), {
+            ...st,
+            teacherUids: computeStudentTeacherUids(st),
+            teacherEmails: computeStudentTeacherEmails(st)
+          }, { merge: true });
         });
       }
       await batch.commit();
@@ -1248,24 +1272,37 @@
     async function loadFromFirestore(user) {
       if (!fbDb || !user) return;
       try {
+        const userEmail = (user.email || '').toLowerCase();
         const userDoc = await fbDb.collection('users').doc(user.uid).get();
-        const userData = userDoc.exists ? userDoc.data() : { role: 'student' };
-        const role = userData.role || 'student';
-
-        currentAuthUser = {
-          uid: user.uid,
-          name: userData.name || user.displayName || user.email,
-          email: user.email,
-          role,
-          profileId: userData.profileId || '',
-          mode: 'firebase'
-        };
+        let userData = userDoc.exists ? userDoc.data() : null;
 
         const settingsSnap = await fbDb.collection('settings').doc('global').get();
         if (settingsSnap.exists) state.settings = settingsSnap.data();
 
         const teachersSnap = await fbDb.collection('teachers').get();
         if (!teachersSnap.empty) state.teachers = teachersSnap.docs.map(d => d.data());
+
+        // Auto-detect role by email if user has no explicit users/{uid} doc yet
+        let role = userData?.role || '';
+        let profileId = userData?.profileId || '';
+        if (!role) {
+          const matchedTeacher = state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid);
+          if (matchedTeacher) {
+            role = 'teacher';
+            profileId = matchedTeacher.id;
+          } else {
+            role = 'student';
+          }
+        }
+
+        currentAuthUser = {
+          uid: user.uid,
+          name: userData?.name || user.displayName || user.email,
+          email: userEmail,
+          role,
+          profileId,
+          mode: 'firebase'
+        };
 
         if (role === 'admin') {
           const [subSnap, stSnap] = await Promise.all([
@@ -1274,18 +1311,26 @@
           ]);
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
+          if (stSnap.empty && subSnap.empty) {
+            // First-time Admin login: seed initial data to Firestore automatically
+            await syncStateToFirestore();
+          }
           state.currentRole = 'admin';
         } else if (role === 'teacher') {
-          const [subSnap, stSnap] = await Promise.all([
-            fbDb.collection('subjects').where('teacherUid', '==', user.uid).get(),
-            fbDb.collection('students').where('teacherUids', 'array-contains', user.uid).get()
-          ]);
+          const subSnap = await fbDb.collection('subjects').get();
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
-          if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
-          state.activeTeacherId = userData.profileId || state.teachers.find(t => t.uid === user.uid)?.id || state.activeTeacherId;
+          let stSnap = await fbDb.collection('students').where('teacherEmails', 'array-contains', userEmail).get();
+          if (stSnap.empty) {
+            stSnap = await fbDb.collection('students').where('teacherUids', 'array-contains', user.uid).get();
+          }
+          state.students = stSnap.docs.map(d => d.data());
+          state.activeTeacherId = profileId || state.teachers.find(t => (t.email || '').toLowerCase() === userEmail || t.uid === user.uid)?.id || state.activeTeacherId;
           state.currentRole = 'teacher';
         } else {
-          const stSnap = await fbDb.collection('students').where('uid', '==', user.uid).get();
+          let stSnap = await fbDb.collection('students').where('uid', '==', user.uid).get();
+          if (stSnap.empty && userEmail) {
+            stSnap = await fbDb.collection('students').where('email', '==', userEmail).get();
+          }
           if (!stSnap.empty) {
             state.students = stSnap.docs.map(d => d.data());
             state.activeStudentId = state.students[0].id;
@@ -1357,6 +1402,7 @@
       if (isFirebaseConfigured && fbAuth) {
         try {
           const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
           await fbAuth.signInWithPopup(provider);
           closeModal();
         } catch (err) {
@@ -2206,8 +2252,9 @@
                 <thead>
                   <tr>
                     <th>שם המורה</th>
-                    <th>שיטת התחברות</th>
+                    <th>אימייל / התחברות</th>
                     <th>מקצועות</th>
+                    <th>ניהול</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2218,10 +2265,13 @@
                         <td><strong>${t.name}</strong></td>
                         <td>
                           <span class="badge ${t.authType === 'google' ? 'badge-primary' : 'badge-neutral'}">
-                            ${t.authType === 'google' ? 'G Google (' + (t.email || t.username) + ')' : '🔑 ' + t.username}
+                            ${t.authType === 'google' ? 'G Google (' + (t.email || t.username) + ')' : '🔑 ' + (t.email || t.username)}
                           </span>
                         </td>
                         <td class="tabular">${cnt} מקצועות</td>
+                        <td>
+                          <button class="btn btn-outline btn-sm" onclick="openEditTeacherModal('${t.id}')">✏️ ערוך אימייל ומקצועות</button>
+                        </td>
                       </tr>
                     `;
                   }).join('')}
@@ -2231,6 +2281,76 @@
           </section>
         </div>
       `;
+    }
+
+    function openEditTeacherModal(teacherId) {
+      const t = state.teachers.find(tr => tr.id === teacherId);
+      if (!t) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">✏️ עריכת מורה: ${t.name}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">שם מלא</label>
+            <input type="text" class="form-input" id="editTeacherName" value="${t.name}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">אימייל Google של המורה (חובה להתחברות כמורה!)</label>
+            <input type="email" class="form-input" id="editTeacherEmail" value="${t.email || ''}" placeholder="teacher@gmail.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">מקצועות שהמורה מלמד/ת:</label>
+            <div class="checkbox-grid">
+              ${state.subjects.map(sub => {
+                const checked = sub.teacherId === t.id ? 'checked' : '';
+                return `
+                  <label class="check-card">
+                    <input type="checkbox" value="${sub.id}" class="teacher-sub-chk" ${checked} />
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;">${sub.name}</div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">${sub.track === '12years' ? '12 שנ״ל' : 'בגרות'}</div>
+                    </div>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="saveTeacherEdit('${t.id}')">שמור ועדכן הרשאות</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function saveTeacherEdit(teacherId) {
+      const t = state.teachers.find(tr => tr.id === teacherId);
+      if (!t) return;
+      const name = document.getElementById('editTeacherName').value.trim();
+      const email = document.getElementById('editTeacherEmail').value.trim().toLowerCase();
+      if (!name || !email) return showToast('נא למלא שם מלא ואימייל Google', 'error');
+
+      t.name = name;
+      t.email = email;
+      t.authType = 'google';
+
+      const selectedSubIds = Array.from(document.querySelectorAll('.teacher-sub-chk:checked')).map(el => el.value);
+      selectedSubIds.forEach(subId => {
+        const sub = getSubjectById(subId);
+        if (sub) {
+          sub.teacherId = t.id;
+          sub.teacherEmail = email;
+        }
+      });
+
+      saveState();
+      closeModal();
+      render();
+      showToast(`פרטי המורה ${t.name} והשיוך ל-${email} נשמרו וסונכרנו!`, 'success');
     }
 
     function openCreateUserModal(roleType) {
