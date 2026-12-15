@@ -97,7 +97,8 @@ service cloud.firestore {
     // Subjects & syllabus
     match /subjects/{subjectId} {
       allow read: if isSignedIn();
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin() || hasRole('teacher');
+      allow delete: if isAdmin();
       allow update: if isAdmin() || (
         isSignedIn() && (
           resource.data.teacherUid == request.auth.uid ||
@@ -109,7 +110,8 @@ service cloud.firestore {
     // Students (Admin: all, Counselor: read all + notes only, Teacher: assigned only, Student: self read only)
     match /students/{studentId} {
       allow read: if isAdmin() || isCounselor() || isAssignedTeacher(resource.data) || isStudentOwner(resource.data);
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin() || hasRole('teacher');
+      allow delete: if isAdmin();
       allow update: if isAdmin()
         || isAssignedTeacher(resource.data)
         || (isCounselor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes']))

@@ -1044,6 +1044,39 @@
       color: var(--text-muted);
       margin-bottom: 6px;
     }
+
+    .lb-ticker-wrap {
+      overflow: hidden;
+      width: 100%;
+      direction: ltr;
+      padding: 4px 0;
+    }
+    .lb-ticker-track {
+      display: flex;
+      gap: 10px;
+      width: max-content;
+      animation: hilaTickerScroll var(--lb-dur, 28s) linear infinite;
+    }
+    .lb-ticker-wrap:hover .lb-ticker-track {
+      animation-play-state: paused;
+    }
+    @keyframes hilaTickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .lb-mini-card {
+      direction: rtl;
+      width: 210px;
+      flex-shrink: 0;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.78rem;
+    }
   </style>
 </head>
 <body>
@@ -2757,6 +2790,181 @@
       }
     }
 
+    // ==================== TEACHER SELF-SERVICE: ADD SUBJECT & ENROLL STUDENTS ====================
+    function openCreateSubjectModal(teacherId) {
+      const t = state.teachers.find(tr => tr.id === teacherId) || getTeacherById(state.activeTeacherId);
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">📘 הוספת מקצוע / שיעור חדש</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);">המקצוע ישויך למורה ${t?.name || ''} ויהיה זמין מיד לצירוף תלמידים</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="newSubName">שם המקצוע (למשל: אזרחות)</label>
+            <input type="text" class="form-input" id="newSubName" placeholder="אזרחות / היסטוריה / מתמטיקה..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="newSubTrack">מסלול לימודים</label>
+            <select class="form-select" id="newSubTrack">
+              <option value="12years">📘 12 שנות לימוד</option>
+              <option value="bagrut">📜 בגרות</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="newSubExam">תאריך מבחן קרוב (אופציונלי)</label>
+            <input type="date" class="form-input" id="newSubExam" value="2027-02-15" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="newSubUnits">יחידת לימוד ראשונה (אופציונלי)</label>
+            <input type="text" class="form-input" id="newSubUnits" placeholder="לדוגמה: מבוא ויסודות" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="createNewSubject('${t?.id || ''}')">✓ צור מקצוע</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function createNewSubject(teacherId) {
+      const name = document.getElementById('newSubName')?.value.trim();
+      const track = document.getElementById('newSubTrack')?.value || '12years';
+      const examDate = document.getElementById('newSubExam')?.value || '';
+      const firstUnit = document.getElementById('newSubUnits')?.value.trim();
+      if (!name) return showToast('נא להזין שם למקצוע', 'error');
+
+      const t = state.teachers.find(tr => tr.id === teacherId);
+      const newSub = {
+        id: 's' + Date.now(),
+        name,
+        track,
+        teacherId: teacherId || state.activeTeacherId,
+        teacherUid: t?.uid || currentAuthUser?.uid || '',
+        teacherEmail: (t?.email || currentAuthUser?.email || '').toLowerCase(),
+        examDate,
+        chunks: firstUnit ? [{ id: 'c' + Date.now(), title: firstUnit, type: 'נושא לימוד' }] : []
+      };
+      state.subjects.push(newSub);
+      state.teacherSelectedSubjectId = newSub.id;
+      if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
+        fbDb.collection('subjects').doc(newSub.id).set(newSub, { merge: true }).catch(() => {});
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`המקצוע "${name}" נוסף ושויך בהצלחה!`, 'success');
+    }
+
+    function openEnrollStudentToSubjectModal(subjectId) {
+      const sub = getSubjectById(subjectId);
+      if (!sub) return;
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">🎓 שיוך / הוספת תלמידים ל-${sub.name}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);">סמן תלמידים קיימים או הוסף תלמיד חדש ישירות למקצוע</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="background:var(--surface-muted);padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:16px;">
+            <div class="form-label" style="margin-bottom:8px;">+ הוספת תלמיד חדש ישירות למקצוע:</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" class="form-input" id="quickAddStName" style="flex:1;min-width:140px;" placeholder="שם התלמיד/ה" />
+              <input type="tel" class="form-input tabular" id="quickAddStPhone" style="width:140px;" placeholder="טלפון (050...)" />
+              <button type="button" class="btn btn-teal btn-sm" onclick="quickAddAndEnrollStudent('${sub.id}')">הוסף ושייך</button>
+            </div>
+          </div>
+
+          <div class="form-label" style="margin-bottom:8px;">או בחר מתלמידי הסניף (${state.students.length}):</div>
+          ${state.students.length === 0 ? `
+            <div class="empty-state" style="padding:14px;">אין תלמידים נוספים ברשימה עדיין.</div>
+          ` : `
+            <div class="checkbox-grid" style="max-height:240px;overflow-y:auto;">
+              ${state.students.map(st => {
+                const checked = (st.subjectIds || []).includes(sub.id) ? 'checked' : '';
+                return `
+                  <label class="check-card">
+                    <input type="checkbox" value="${st.id}" class="enroll-st-chk" ${checked} />
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;">${st.name}</div>
+                      ${st.phone ? `<div style="font-size:0.78rem;color:var(--text-muted);" class="tabular">${st.phone}</div>` : ''}
+                    </div>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="saveSubjectEnrollment('${sub.id}')">✓ שמור שיוך תלמידים</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function quickAddAndEnrollStudent(subjectId) {
+      const name = document.getElementById('quickAddStName')?.value.trim();
+      const phone = document.getElementById('quickAddStPhone')?.value.trim() || '';
+      if (!name) return showToast('נא להזין שם תלמיד', 'error');
+
+      const newSt = {
+        id: 'st' + Date.now(),
+        name,
+        phone,
+        username: 'st.' + Math.floor(Math.random() * 900 + 100),
+        authType: 'google',
+        activationCode: generateActivationCode(),
+        codeLocked: false,
+        uid: '',
+        points: 0,
+        attendanceCount: 0,
+        lastActivityDays: 0,
+        consecutiveAbsences: 0,
+        presentTodayBySubject: {},
+        redeemedRewards: [],
+        subjectIds: [subjectId],
+        progress: {},
+        notes: [],
+        documents: []
+      };
+      state.students.push(newSt);
+      if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
+        fbDb.collection('students').doc(newSt.id).set({
+          ...newSt,
+          teacherUids: computeStudentTeacherUids(newSt),
+          teacherEmails: computeStudentTeacherEmails(newSt)
+        }, { merge: true }).catch(() => {});
+      }
+      saveState();
+      showToast(`${name} נוסף ושויך למקצוע! (קוד: ${newSt.activationCode})`, 'success');
+      openEnrollStudentToSubjectModal(subjectId);
+    }
+
+    function saveSubjectEnrollment(subjectId) {
+      const selectedIds = new Set(Array.from(document.querySelectorAll('.enroll-st-chk:checked')).map(el => el.value));
+      state.students.forEach(st => {
+        if (!Array.isArray(st.subjectIds)) st.subjectIds = [];
+        const has = st.subjectIds.includes(subjectId);
+        if (selectedIds.has(st.id) && !has) {
+          st.subjectIds.push(subjectId);
+        } else if (!selectedIds.has(st.id) && has) {
+          st.subjectIds = st.subjectIds.filter(id => id !== subjectId);
+        }
+      });
+      saveState();
+      closeModal();
+      render();
+      showToast('רשימת התלמידים במקצוע עודכנה בהצלחה!', 'success');
+    }
+
     // ==================== TEACHER VIEW (SCOPED TO ASSIGNED STUDENTS/SUBJECTS) ====================
     function renderTeacherView() {
       ensureTeacherSelection();
@@ -2767,7 +2975,20 @@
       const mySubjects = state.subjects.filter(s => s.teacherId === teacher.id);
 
       if (!mySubjects.length) {
-        return `<div class="card empty-state">למורה ${teacher.name} אין מקצועות משויכים כרגע. מנהל הסניף יכול לשייך מקצועות ותלמידים.</div>`;
+        return `
+          <section class="card section-gap">
+            <div class="card-header" style="margin-bottom:0;">
+              <div>
+                <h1 class="card-title" style="font-size:1.35rem;">👩‍🏫 אזור מורה: ${teacher.name}</h1>
+                <p style="color:var(--text-muted);font-size:0.92rem;">עדיין אין לך מקצועות משויכים — תוכל להוסיף את המקצוע שלך כאן מיד!</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-outline" onclick="openTeacherScheduleModal('${teacher.id}')">🕒 שעות הנוכחות שלי בסניף</button>
+                <button class="btn btn-primary" onclick="openCreateSubjectModal('${teacher.id}')">+ הוסף מקצוע חדש</button>
+              </div>
+            </div>
+          </section>
+        `;
       }
 
       const selectedSub = mySubjects.find(s => s.id === state.teacherSelectedSubjectId) || mySubjects[0];
@@ -2781,6 +3002,12 @@
               <p style="color:var(--text-muted);font-size:0.92rem;">מוצגים רק המקצועות והתלמידים המשויכים אליך. בחר/י מקצוע לסימון נוכחות, התקדמות או ניהול סילבוס.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="openCreateSubjectModal('${teacher.id}')">
+                + הוסף מקצוע חדש
+              </button>
+              <button class="btn btn-outline" onclick="openEnrollStudentToSubjectModal('${selectedSub.id}')">
+                🎓 שייך / הוסף תלמיד למקצוע
+              </button>
               <button class="btn btn-outline" onclick="openTeacherScheduleModal('${teacher.id}')">
                 🕒 שעות הנוכחות שלי בסניף
               </button>
@@ -5336,63 +5563,61 @@
 
       if (!list.length) return '';
 
-      return `
-        <section class="card section-gap" style="margin-top:20px;border-top:4px solid var(--reward);">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🏆 טבלת המובילים והתקדמות בסניף</h2>
-              <p style="font-size:0.88rem;color:var(--text-muted);">דירוג חי של כל התלמידים מהמובילים ביותר — התקדמות ב-12 שנ״ל, בגרויות וניקוד הצלחות!</p>
+      const renderMiniCard = (item, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        const p12 = Math.min(100, Math.max(0, Number(item.pct12) || 0));
+        const pBag = Math.min(100, Math.max(0, Number(item.pctBag) || 0));
+        const pts = Number(item.points) || 0;
+        return `
+          <div class="lb-mini-card" style="border-color:${idx < 3 ? '#fdba74' : 'var(--border)'};">
+            <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+              <span style="font-weight:800;">${medal}</span>
+              <span>${item.avatarEmoji || '🎓'}</span>
+              <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.displayName}</strong>
             </div>
-            <span class="badge badge-reward tabular">${list.length} תלמידים</span>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:2px;">
+                <span style="color:var(--text-secondary);">📘 12 שנ״ל</span>
+                <strong class="tabular" style="color:var(--primary);">${p12}%</strong>
+              </div>
+              <div class="progress-track progress-track-blue" style="margin:0;height:5px;">
+                <div class="progress-fill progress-fill-blue" style="width:${p12}%"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:2px;">
+                <span style="color:var(--text-secondary);">📜 בגרויות</span>
+                <strong class="tabular" style="color:var(--teal);">${pBag}%</strong>
+              </div>
+              <div class="progress-track" style="margin:0;height:5px;background:#e2e8f0;">
+                <div style="height:100%;border-radius:999px;background:var(--teal);width:${pBag}%"></div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;padding-top:2px;">
+              <span style="color:var(--text-muted);">ניקוד הצלחות</span>
+              <span class="badge badge-reward tabular" style="padding:1px 7px;font-size:0.72rem;">🏆 ${pts}</span>
+            </div>
           </div>
+        `;
+      };
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;">
-            ${list.map((item, idx) => {
-              const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
-              const p12 = Math.min(100, Math.max(0, Number(item.pct12) || 0));
-              const pBag = Math.min(100, Math.max(0, Number(item.pctBag) || 0));
-              const pts = Number(item.points) || 0;
-              return `
-                <div style="background:var(--surface-muted);border:1px solid ${idx < 3 ? '#fdba74' : 'var(--border)'};border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:9px;">
-                  <!-- שורה 1: שם ודירוג -->
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                      <span style="font-size:1.15rem;font-weight:800;">${medal}</span>
-                      <span style="font-size:1.1rem;">${item.avatarEmoji || '🎓'}</span>
-                      <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.displayName}</strong>
-                    </div>
-                  </div>
+      const durSec = Math.max(22, list.length * 6);
+      const cardsHtml = list.map((item, idx) => renderMiniCard(item, idx)).join('');
+      const trackHtml = list.length > 1 ? cardsHtml + cardsHtml : cardsHtml;
 
-                  <!-- שורה 2: רף 12 שנות לימוד -->
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:3px;">
-                      <span style="color:var(--text-secondary);">📘 12 שנות לימוד</span>
-                      <strong class="tabular" style="color:var(--primary);">${p12}%</strong>
-                    </div>
-                    <div class="progress-track progress-track-blue" style="margin:0;height:8px;">
-                      <div class="progress-fill progress-fill-blue" style="width:${p12}%"></div>
-                    </div>
-                  </div>
-
-                  <!-- שורה 3: רף בגרויות -->
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:3px;">
-                      <span style="color:var(--text-secondary);">📜 בגרויות</span>
-                      <strong class="tabular" style="color:var(--teal);">${pBag}%</strong>
-                    </div>
-                    <div class="progress-track" style="margin:0;height:8px;background:#e2e8f0;">
-                      <div style="height:100%;border-radius:999px;background:var(--teal);width:${pBag}%"></div>
-                    </div>
-                  </div>
-
-                  <!-- שורה 4: ניקוד הצלחות -->
-                  <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid var(--border);font-size:0.86rem;">
-                    <span style="color:var(--text-muted);">ניקוד הצלחות</span>
-                    <span class="badge badge-reward tabular">🏆 ${pts} נק׳</span>
-                  </div>
-                </div>
-              `;
-            }).join('')}
+      return `
+        <section class="card section-gap" style="padding:12px 16px;border-top:3px solid var(--reward);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-weight:800;font-size:0.98rem;">🏆 מובילי הסניף</span>
+              <span style="font-size:0.78rem;color:var(--text-muted);">(נעצר בהצבעה עם העכבר)</span>
+            </div>
+            <span class="badge badge-reward tabular" style="font-size:0.76rem;">${list.length} תלמידים</span>
+          </div>
+          <div class="lb-ticker-wrap" style="--lb-dur:${durSec}s;">
+            <div class="lb-ticker-track" style="${list.length <= 1 ? 'animation:none;' : ''}">
+              ${trackHtml}
+            </div>
           </div>
         </section>
       `;
