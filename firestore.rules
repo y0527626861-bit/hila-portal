@@ -138,5 +138,12 @@ service cloud.firestore {
         allow write: if isAdmin();
       }
     }
+
+    // Privacy-safe public leaderboard (no phones, emails, or notes)
+    match /leaderboard/{studentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || hasRole('teacher') || (userDocExists() && userData().profileId == studentId);
+      allow delete: if isAdmin();
+    }
   }
 }
