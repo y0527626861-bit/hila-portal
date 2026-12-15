@@ -1721,6 +1721,10 @@
           state.pendingApprovals = paListSnap.empty ? [] : paListSnap.docs.map(d => d.data());
           if (stSnap.empty && subSnap.empty && state.students.length > 0) {
             await syncStateToFirestore().catch(() => {});
+          } else if (state.students.length > 0) {
+            state.students.forEach(st => {
+              fbDb.collection('leaderboard').doc(st.id).set(buildLeaderboardEntry(st), { merge: true }).catch(() => {});
+            });
           }
           state.currentRole = primaryRole === 'teacher' ? 'teacher' : 'admin';
         } else if (roles.includes('counselor')) {
