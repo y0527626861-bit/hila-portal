@@ -2497,6 +2497,8 @@
           </div>
         </section>
 
+        ${renderLeaderboardSection()}
+
         ${renderStudentTodayBanner(student)}
 
         <section>
@@ -5318,8 +5320,8 @@
       (state.leaderboard || []).forEach(item => {
         if (item && item.id) byId.set(item.id, item);
       });
-      // Always merge live state.students if available (e.g. Admin/Counselor/Teacher/Demo)
-      if (state.students && state.students.length && (state.currentRole !== 'student' || !isFirebaseConfigured)) {
+      // Merge live state.students (for Admin/Counselor/Teacher/Demo, or student's own live card)
+      if (state.students && state.students.length) {
         state.students.forEach(st => {
           byId.set(st.id, buildLeaderboardEntry(st));
         });
@@ -5335,7 +5337,7 @@
       if (!list.length) return '';
 
       return `
-        <section class="card" style="margin-top:24px;border-top:4px solid var(--reward);">
+        <section class="card section-gap" style="margin-top:20px;border-top:4px solid var(--reward);">
           <div class="card-header">
             <div>
               <h2 class="card-title">🏆 טבלת המובילים והתקדמות בסניף</h2>
@@ -5414,17 +5416,15 @@
 
       if (topbar) topbar.style.display = '';
       renderTopbarControls();
-      let mainHtml = '';
       if (state.currentRole === 'student') {
-        mainHtml = renderStudentView();
+        root.innerHTML = renderStudentView();
       } else if (state.currentRole === 'teacher') {
-        mainHtml = renderTeacherView();
+        root.innerHTML = renderTeacherView() + renderLeaderboardSection();
       } else if (state.currentRole === 'counselor') {
-        mainHtml = renderCounselorView();
+        root.innerHTML = renderCounselorView() + renderLeaderboardSection();
       } else {
-        mainHtml = renderAdminView();
+        root.innerHTML = renderAdminView() + renderLeaderboardSection();
       }
-      root.innerHTML = mainHtml + renderLeaderboardSection();
     }
 
     render();
