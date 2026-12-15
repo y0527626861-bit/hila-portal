@@ -121,5 +121,22 @@ service cloud.firestore {
         allow read, write: if isAdmin();
       }
     }
+
+    // Manual approval requests from Google sign-in users
+    match /pendingApprovals/{uid} {
+      allow read, create, update: if isSignedIn() && request.auth.uid == uid;
+      allow read, write: if isAdmin();
+    }
+
+    // Photo galleries & folders (Admin writes, all signed-in users can view)
+    match /galleries/{folderId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /photos/{photoId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
   }
 }

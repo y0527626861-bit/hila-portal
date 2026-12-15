@@ -1340,6 +1340,8 @@
 
     const PORTAL_URL = 'https://y0527626861-bit.github.io/hila-portal/';
     let pendingActivationUser = null;
+    let pendingApprovalSent = false;
+    let welcomeShownForUid = '';
 
     function generateActivationCode() {
       return String(Math.floor(1000 + Math.random() * 9000));
@@ -1374,6 +1376,7 @@
         studentTab: '12years',
         adminTab: 'overview',
         adminUsersSubTab: 'all',
+        activeGalleryId: '',
         notesFilterStudent: '',
         notesFilterAuthor: '',
         teacherSelectedSubjectId: '',
@@ -1392,7 +1395,9 @@
         counselors: [],
         branchAdmins: [],
         subjects: [],
-        students: []
+        students: [],
+        galleries: [],
+        pendingApprovals: []
       };
     }
 
@@ -1406,6 +1411,8 @@
       if (!Array.isArray(state.branchAdmins)) state.branchAdmins = [];
       if (!Array.isArray(state.subjects)) state.subjects = [];
       if (!Array.isArray(state.students)) state.students = [];
+      if (!Array.isArray(state.galleries)) state.galleries = [];
+      if (!Array.isArray(state.pendingApprovals)) state.pendingApprovals = [];
       if (!state.adminUsersSubTab) state.adminUsersSubTab = 'all';
       state.teachers.forEach(t => {
         if (!t.activationCode) t.activationCode = generateActivationCode();
@@ -1647,8 +1654,10 @@
           }
         }
 
-        // Unlinked first-time user (email not in system) -> require phone + 4-digit activation code
+        // Unlinked first-time user (email not in system) -> show activation / manual approval screen
         if (!roles.length) {
+          const paSnap = await fbDb.collection('pendingApprovals').doc(user.uid).get().catch(() => ({ exists: false }));
+          pendingApprovalSent = paSnap.exists;
           pendingActivationUser = user;
           currentAuthUser = null;
           render();
@@ -1669,18 +1678,23 @@
           mode: 'firebase'
         };
 
+        const emptySnap = { empty: true, docs: [] };
+        const galSnap = await fbDb.collection('galleries').get().catch(() => emptySnap);
+        if (!galSnap.empty) state.galleries = galSnap.docs.map(d => d.data());
+
         if (roles.includes('admin') || roles.includes('developer')) {
-          const emptySnap = { empty: true, docs: [] };
-          const [subSnap, stSnap, cSnap, baSnap] = await Promise.all([
+          const [subSnap, stSnap, cSnap, baSnap, paListSnap] = await Promise.all([
             fbDb.collection('subjects').get().catch(() => emptySnap),
             fbDb.collection('students').get().catch(() => emptySnap),
             fbDb.collection('counselors').get().catch(() => emptySnap),
-            fbDb.collection('branchAdmins').get().catch(() => emptySnap)
+            fbDb.collection('branchAdmins').get().catch(() => emptySnap),
+            fbDb.collection('pendingApprovals').get().catch(() => emptySnap)
           ]);
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
           if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
           if (!cSnap.empty) state.counselors = cSnap.docs.map(d => d.data());
           if (!baSnap.empty) state.branchAdmins = baSnap.docs.map(d => d.data());
+          state.pendingApprovals = paListSnap.empty ? [] : paListSnap.docs.map(d => d.data());
           if (stSnap.empty && subSnap.empty && state.students.length > 0) {
             await syncStateToFirestore().catch(() => {});
           }
@@ -1720,7 +1734,7 @@
         ensureStateDefaults();
         ensureTeacherSelection();
         render();
-        showToast(`ברוך הבא, ${currentAuthUser.name}!`, 'success');
+        showWelcomeOverlay();
       } catch (err) {
         console.error('Error loading Firestore data:', err);
         showToast('שגיאה בטעינת נתונים מ-Firestore. בדוק הרשאות.', 'error');
@@ -1917,6 +1931,35 @@
         el.style.transition = 'all 0.2s ease';
         setTimeout(() => el.remove(), 220);
       }, 3200);
+    }
+
+    function showWelcomeOverlay() {
+      if (!currentAuthUser || welcomeShownForUid === currentAuthUser.uid) return;
+      welcomeShownForUid = currentAuthUser.uid;
+      const roleLabels = {
+        admin: 'מנהל/ת סניף היל״ה 🛡️',
+        developer: 'מנהל ומפתח מערכת 🛡️',
+        teacher: 'מורה בצוות היל״ה 👩‍🏫',
+        counselor: 'צוות חינוך-טיפול 🧭',
+        student: 'תלמיד/ה בפורטל היל״ה 🎓'
+      };
+      const roleText = roleLabels[currentAuthUser.role] || 'משתמש מורשה';
+      const modal = document.getElementById('modalBox');
+      modal.style.maxWidth = '460px';
+      modal.innerHTML = `
+        <div class="modal-body" style="text-align:center;padding:34px 28px;">
+          <div style="width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#0f4c81,#0d9488);color:#fff;font-size:2rem;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:var(--shadow-md);">👋</div>
+          <h2 style="font-size:1.6rem;font-weight:800;color:var(--primary);margin-bottom:8px;">ברוך הבא, ${currentAuthUser.name}!</h2>
+          <div style="margin-bottom:14px;">
+            <span class="badge badge-primary" style="font-size:0.9rem;padding:6px 14px;">${roleText}</span>
+          </div>
+          <p style="font-size:0.96rem;color:var(--text-secondary);margin-bottom:22px;line-height:1.6;">
+            שמחים לראותך בפורטל היל״ה! כל הכלים, ההתקדמות והעדכונים מחכים לך כאן.
+          </p>
+          <button class="btn btn-primary" style="width:100%;padding:12px;font-size:1rem;font-weight:700;" onclick="closeModal()">יאללה, בוא נתחיל! 🚀</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
     }
 
     function switchRole(role) {
@@ -2431,9 +2474,10 @@
           <div class="tabs">
             <button class="tab-btn ${state.studentTab === '12years' ? 'active' : ''}" onclick="state.studentTab='12years';saveState();render();">📘 12 שנות לימוד</button>
             <button class="tab-btn ${state.studentTab === 'bagrut' ? 'active' : ''}" onclick="state.studentTab='bagrut';saveState();render();">📜 בגרויות</button>
+            <button class="tab-btn ${state.studentTab === 'galleries' ? 'active' : ''}" onclick="state.studentTab='galleries';saveState();render();">📸 גלריית תמונות (${(state.galleries || []).length})</button>
           </div>
 
-          ${tabSubs.length === 0 ? `
+          ${state.studentTab === 'galleries' ? renderGalleryBrowser(false) : tabSubs.length === 0 ? `
             <div class="card empty-state">אין מקצועות משויכים במסלול זה עדיין.</div>
           ` : `
             <div class="grid-2">
@@ -3216,19 +3260,252 @@
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
+    // ==================== PHOTO GALLERIES & FOLDERS ====================
+    function renderGalleryBrowser(canEdit) {
+      const folders = Array.isArray(state.galleries) ? state.galleries : [];
+      const activeFolder = folders.find(f => f.id === state.activeGalleryId);
+
+      if (activeFolder) {
+        const photos = Array.isArray(activeFolder.photos) ? activeFolder.photos : [];
+        return `
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <button class="btn btn-outline btn-sm" style="margin-bottom:8px;" onclick="state.activeGalleryId='';render();">→ חזרה לכל התיקיות</button>
+                <h2 class="card-title">📁 ${activeFolder.title}</h2>
+                ${activeFolder.description ? `<p style="font-size:0.88rem;color:var(--text-muted);">${activeFolder.description}</p>` : ''}
+              </div>
+              ${canEdit ? `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                    📷 העלה תמונות לתיקייה
+                    <input type="file" accept="image/*" multiple style="display:none;" onchange="uploadGalleryPhotos(event, '${activeFolder.id}')" />
+                  </label>
+                  <button class="btn btn-danger-soft btn-sm" onclick="deleteGalleryFolder('${activeFolder.id}')">🗑️ מחק תיקייה</button>
+                </div>
+              ` : `<span class="badge badge-neutral">📸 צפייה בלבד</span>`}
+            </div>
+
+            ${photos.length === 0 ? `
+              <div class="empty-state">עדיין לא הועלו תמונות לתיקייה זו.${canEdit ? ' לחץ על "העלה תמונות לתיקייה".' : ''}</div>
+            ` : `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;">
+                ${photos.map(ph => `
+                  <div style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;background:#fff;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;">
+                    <img src="${ph.dataUrl}" alt="${ph.caption || activeFolder.title}" onclick="openPhotoLightbox('${activeFolder.id}', '${ph.id}')"
+                      style="width:100%;height:165px;object-fit:cover;cursor:pointer;" />
+                    <div style="padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span style="font-size:0.8rem;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ph.caption || new Date(ph.uploadedAt).toLocaleDateString('he-IL')}</span>
+                      ${canEdit ? `<button class="btn btn-danger-soft btn-sm" style="padding:3px 7px;" onclick="deleteGalleryPhoto('${activeFolder.id}', '${ph.id}')">🗑️</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        `;
+      }
+
+      return `
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📸 גלריות ותמונות מהסניף</h2>
+              <p style="font-size:0.88rem;color:var(--text-muted);">
+                ${canEdit ? 'צור תיקיות (למשל טיולים, ימי שיא, סדנאות) והעלה תמונות — התלמידים יראו את התיקיות בצפייה בלבד.' : 'תיקיות תמונות וזיכרונות מהפעילויות בסניף היל״ה.'}
+              </p>
+            </div>
+            ${canEdit ? `<button class="btn btn-primary btn-sm" onclick="openCreateGalleryModal()">+ תיקייה חדשה</button>` : ''}
+          </div>
+
+          ${folders.length === 0 ? `
+            <div class="empty-state">עדיין לא נוצרו תיקיות תמונות.${canEdit ? ' לחץ על "+ תיקייה חדשה" כדי להתחיל!' : ''}</div>
+          ` : `
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;">
+              ${folders.map(f => {
+                const cnt = (f.photos || []).length;
+                const cover = cnt ? f.photos[0].dataUrl : '';
+                return `
+                  <div class="card" style="padding:0;overflow:hidden;cursor:pointer;border:1px solid var(--border);" onclick="openGalleryFolder('${f.id}')">
+                    <div style="height:140px;background:linear-gradient(135deg,#e0f2fe,#ccfbf1);display:flex;align-items:center;justify-content:center;font-size:2.8rem;overflow:hidden;">
+                      ${cover ? `<img src="${cover}" alt="${f.title}" style="width:100%;height:100%;object-fit:cover;" />` : '📁'}
+                    </div>
+                    <div style="padding:12px 14px;">
+                      <div style="font-weight:800;font-size:1rem;margin-bottom:2px;">${f.title}</div>
+                      <div style="font-size:0.82rem;color:var(--text-muted);" class="tabular">${cnt} תמונות · ${new Date(f.createdAt).toLocaleDateString('he-IL')}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    async function openGalleryFolder(folderId) {
+      state.activeGalleryId = folderId;
+      const folder = (state.galleries || []).find(f => f.id === folderId);
+      if (folder && isFirebaseConfigured && fbDb) {
+        try {
+          const snap = await fbDb.collection('galleries').doc(folderId).collection('photos').get();
+          folder.photos = snap.docs.map(d => d.data());
+        } catch (e) {}
+      }
+      render();
+    }
+
+    function openCreateGalleryModal() {
+      const modal = document.getElementById('modalBox');
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">📁 יצירת תיקיית תמונות חדשה</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="newGalTitle">שם התיקייה (למשל: טיול שנתי לצפון 2026)</label>
+            <input type="text" class="form-input" id="newGalTitle" placeholder="הזן שם לתיקייה" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="newGalDesc">תיאור קצר (אופציונלי)</label>
+            <input type="text" class="form-input" id="newGalDesc" placeholder="תמונות מהטיול / יום שיא" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">ביטול</button>
+          <button class="btn btn-primary" onclick="createGalleryFolder()">צור תיקייה</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    async function createGalleryFolder() {
+      const title = document.getElementById('newGalTitle')?.value.trim();
+      const description = document.getElementById('newGalDesc')?.value.trim() || '';
+      if (!title) return showToast('נא להזין שם לתיקייה', 'error');
+      const folder = {
+        id: 'gal_' + Date.now(),
+        title,
+        description,
+        createdAt: new Date().toISOString(),
+        createdBy: currentAuthUser?.name || 'מנהל סניף',
+        photos: []
+      };
+      state.galleries.unshift(folder);
+      state.activeGalleryId = folder.id;
+      if (isFirebaseConfigured && fbDb) {
+        const { photos, ...meta } = folder;
+        await fbDb.collection('galleries').doc(folder.id).set(meta).catch(() => {});
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`התיקייה "${title}" נוצרה!`, 'success');
+    }
+
+    function compressImageFile(file, maxSide = 900, quality = 0.78) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadGalleryPhotos(event, folderId) {
+      const files = Array.from(event.target?.files || []);
+      const folder = (state.galleries || []).find(f => f.id === folderId);
+      if (!folder || !files.length) return;
+      if (!Array.isArray(folder.photos)) folder.photos = [];
+      showToast(`מעבד ומעלה ${files.length} תמונות...`, 'success');
+      for (let i = 0; i < files.length; i++) {
+        const dataUrl = await compressImageFile(files[i]);
+        const ph = {
+          id: 'ph_' + Date.now() + '_' + i,
+          dataUrl,
+          caption: files[i].name.replace(/\.[^.]+$/, ''),
+          uploadedAt: new Date().toISOString()
+        };
+        folder.photos.unshift(ph);
+        if (isFirebaseConfigured && fbDb) {
+          await fbDb.collection('galleries').doc(folderId).collection('photos').doc(ph.id).set(ph).catch(() => {});
+        }
+      }
+      saveState();
+      render();
+      showToast(`${files.length} תמונות הועלו לתיקייה "${folder.title}"!`, 'success');
+    }
+
+    async function deleteGalleryPhoto(folderId, photoId) {
+      const folder = (state.galleries || []).find(f => f.id === folderId);
+      if (!folder) return;
+      folder.photos = (folder.photos || []).filter(p => p.id !== photoId);
+      if (isFirebaseConfigured && fbDb) {
+        fbDb.collection('galleries').doc(folderId).collection('photos').doc(photoId).delete().catch(() => {});
+      }
+      saveState();
+      render();
+      showToast('התמונה הוסרה', 'warning');
+    }
+
+    async function deleteGalleryFolder(folderId) {
+      if (!confirm('האם למחוק תיקייה זו ואת כל התמונות שבה?')) return;
+      state.galleries = (state.galleries || []).filter(f => f.id !== folderId);
+      if (state.activeGalleryId === folderId) state.activeGalleryId = '';
+      if (isFirebaseConfigured && fbDb) {
+        fbDb.collection('galleries').doc(folderId).delete().catch(() => {});
+      }
+      saveState();
+      render();
+      showToast('התיקייה נמחקה', 'warning');
+    }
+
+    function openPhotoLightbox(folderId, photoId) {
+      const folder = (state.galleries || []).find(f => f.id === folderId);
+      const ph = folder?.photos?.find(p => p.id === photoId);
+      if (!ph) return;
+      const modal = document.getElementById('modalBox');
+      modal.style.maxWidth = '820px';
+      modal.innerHTML = `
+        <div class="modal-header">
+          <div class="modal-title">📸 ${ph.caption || folder.title}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body" style="text-align:center;">
+          <img src="${ph.dataUrl}" alt="${ph.caption || ''}" style="max-width:100%;max-height:70vh;border-radius:var(--radius-md);" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="closeModal()">סגור</button>
+        </div>
+      `;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
     // ==================== ADMIN VIEW ====================
     function renderAdminView() {
       const avg12 = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, '12years').pct, 0) / Math.max(1, state.students.length));
       const avgBag = Math.round(state.students.reduce((acc, s) => acc + calcTrackProgress(s, 'bagrut').pct, 0) / Math.max(1, state.students.length));
       const totalPts = state.students.reduce((acc, s) => acc + s.points, 0);
       const inactiveStudents = state.students.filter(s => s.lastActivityDays >= 10 || (s.consecutiveAbsences || 0) >= 5);
+      const pendingCount = (state.pendingApprovals || []).length;
 
       return `
         <section class="card section-gap" style="padding:18px 22px;">
           <div class="card-header" style="margin-bottom:0;">
             <div>
               <h1 class="card-title" style="font-size:1.35rem;">🛡️ ניהול סניף היל״ה (אדמין)</h1>
-              <p style="color:var(--text-muted);font-size:0.9rem;">דשבורד על-אזורי, ניהול משתמשים והרשאות, יומן הערות, תיקי אבחונים וייבוא/ייצוא אקסל</p>
+              <p style="color:var(--text-muted);font-size:0.9rem;">דשבורד על-אזורי, אישור משתמשים, יומן הערות, גלריות, תיקי אבחונים וייבוא/ייצוא אקסל</p>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" onclick="downloadSampleXlsx()">📄 הורד קובץ לדוגמה (.xlsx)</button>
@@ -3240,14 +3517,16 @@
 
         <div class="tabs">
           <button class="tab-btn ${state.adminTab === 'overview' ? 'active' : ''}" onclick="state.adminTab='overview';saveState();render();">📊 דשבורד על-אזורי</button>
-          <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ושיוכים</button>
+          <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ואישורים ${pendingCount ? `(${pendingCount} ממתינים)` : ''}</button>
           <button class="tab-btn ${state.adminTab === 'notes' ? 'active' : ''}" onclick="state.adminTab='notes';saveState();render();">💬 יומן הערות ותחושות</button>
+          <button class="tab-btn ${state.adminTab === 'galleries' ? 'active' : ''}" onclick="state.adminTab='galleries';saveState();render();">📸 גלריות ותמונות</button>
           <button class="tab-btn ${state.adminTab === 'points' ? 'active' : ''}" onclick="state.adminTab='points';saveState();render();">⚙️ מנוע נקודות ופרסים</button>
         </div>
 
         ${state.adminTab === 'overview' ? renderAdminOverview(avg12, avgBag, totalPts, inactiveStudents) : ''}
         ${state.adminTab === 'users' ? renderAdminUsers() : ''}
         ${state.adminTab === 'notes' ? renderAdminNotesFeed() : ''}
+        ${state.adminTab === 'galleries' ? renderGalleryBrowser(true) : ''}
         ${state.adminTab === 'points' ? renderAdminPointsEngine() : ''}
       `;
     }
@@ -3399,9 +3678,125 @@
       `;
     }
 
+    async function approvePendingRequest(uid) {
+      const req = (state.pendingApprovals || []).find(p => p.uid === uid);
+      if (!req) return;
+      const roleSelect = document.getElementById(`approveRole_${uid}`);
+      const targetType = roleSelect ? roleSelect.value : (req.requestedRole || 'student');
+      const roleVal = targetType === 'branchAdmin' ? 'admin' : targetType;
+      const profileId = (targetType === 'branchAdmin' ? 'ba' : targetType === 'counselor' ? 'c' : targetType === 'teacher' ? 't' : 'st') + Date.now();
+      const baseObj = {
+        id: profileId,
+        name: req.name || req.email,
+        phone: req.phone || '',
+        email: (req.email || '').toLowerCase(),
+        username: (req.email || '').toLowerCase(),
+        authType: 'google',
+        activationCode: generateActivationCode(),
+        codeLocked: true,
+        uid: req.uid
+      };
+
+      if (targetType === 'student') {
+        state.students.push({
+          ...baseObj,
+          points: 0, attendanceCount: 0, lastActivityDays: 0, consecutiveAbsences: 0,
+          presentTodayBySubject: {}, redeemedRewards: [], subjectIds: [], progress: {}, notes: [], documents: []
+        });
+      } else if (targetType === 'teacher') {
+        state.teachers.push(baseObj);
+      } else if (targetType === 'counselor') {
+        state.counselors.push(baseObj);
+      } else {
+        state.branchAdmins.push(baseObj);
+      }
+
+      if (isFirebaseConfigured && fbDb) {
+        await fbDb.collection('users').doc(req.uid).set({
+          role: roleVal,
+          roles: [roleVal],
+          name: baseObj.name,
+          email: baseObj.email,
+          profileId
+        }, { merge: true }).catch(() => {});
+        await fbDb.collection('pendingApprovals').doc(req.uid).delete().catch(() => {});
+      }
+
+      state.pendingApprovals = (state.pendingApprovals || []).filter(p => p.uid !== uid);
+      saveState();
+      render();
+      showToast(`${baseObj.name} אושר והפך לפעיל!`, 'success');
+    }
+
+    async function rejectPendingRequest(uid) {
+      state.pendingApprovals = (state.pendingApprovals || []).filter(p => p.uid !== uid);
+      if (isFirebaseConfigured && fbDb) {
+        await fbDb.collection('pendingApprovals').doc(uid).delete().catch(() => {});
+      }
+      render();
+      showToast('הבקשה נדחתה והוסרה', 'warning');
+    }
+
+    function activateUserManually(roleType, userId) {
+      const userObj = findUserByRoleAndId(roleType, userId);
+      if (!userObj) return;
+      userObj.codeLocked = true;
+      saveState();
+      render();
+      showToast(`${userObj.name} הופעל ידנית בהצלחה!`, 'success');
+    }
+
     function renderAdminUsers() {
       const subTab = state.adminUsersSubTab || 'all';
+      const pending = state.pendingApprovals || [];
       return `
+        ${pending.length ? `
+          <section class="card section-gap" style="width:100%;border:2px solid var(--warning);background:#fffbeb;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" style="color:#92400e;">🔔 בקשות הצטרפות ממתינות לאישור (${pending.length})</h2>
+                <p style="font-size:0.86rem;color:#b45309;">משתמשים שנכנסו עם Google וממתינים שתאשר אותם ותבחר להם תפקיד:</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>שם ואימייל</th>
+                    <th>תפקיד מבוקש</th>
+                    <th>אישור מיידי</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pending.map(p => `
+                    <tr>
+                      <td>
+                        <strong>${p.name || 'משתמש Google'}</strong>
+                        <div style="font-size:0.84rem;color:var(--text-muted);">${p.email}</div>
+                        ${p.phone ? `<div class="tabular" style="font-size:0.82rem;">טלפון: ${p.phone}</div>` : ''}
+                      </td>
+                      <td>
+                        <select class="form-select" id="approveRole_${p.uid}" style="min-width:160px;">
+                          <option value="student" ${p.requestedRole === 'student' ? 'selected' : ''}>🎓 תלמיד</option>
+                          <option value="teacher" ${p.requestedRole === 'teacher' ? 'selected' : ''}>👩‍🏫 מורה</option>
+                          <option value="counselor" ${p.requestedRole === 'counselor' ? 'selected' : ''}>🧭 חינוך-טיפול</option>
+                          <option value="branchAdmin" ${p.requestedRole === 'branchAdmin' ? 'selected' : ''}>🛡️ מנהל סניף</option>
+                        </select>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                          <button class="btn btn-success btn-sm" onclick="approvePendingRequest('${p.uid}')">✓ אשר והפוך לפעיל</button>
+                          <button class="btn btn-danger-soft btn-sm" onclick="rejectPendingRequest('${p.uid}')">✗ דחה</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ''}
+
         <div class="tabs" style="margin-bottom:14px;">
           <button class="tab-btn ${subTab === 'all' ? 'active' : ''}" onclick="state.adminUsersSubTab='all';render();">📋 הכל (תלמידים ומורים)</button>
           <button class="tab-btn ${subTab === 'students' ? 'active' : ''}" onclick="state.adminUsersSubTab='students';render();">🎓 תלמידים (${state.students.length})</button>
@@ -3451,6 +3846,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('student', '${st.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('student', '${st.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('student', '${st.id}')">🔀 תפקיד</button>
+                          ${!st.codeLocked ? `<button class="btn btn-success btn-sm" onclick="activateUserManually('student', '${st.id}')">✓ הפוך לפעיל</button>` : ''}
                           <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('student', '${st.id}')" title="מחק תלמיד">🗑️ מחק</button>
                         </div>
                       </td>
@@ -3499,6 +3895,7 @@
                             <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('teacher', '${t.id}')">📋 העתק</button>
                             <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('teacher', '${t.id}')">🔄 קוד חדש</button>
                             <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('teacher', '${t.id}')">🔀 תפקיד</button>
+                            ${!t.codeLocked ? `<button class="btn btn-success btn-sm" onclick="activateUserManually('teacher', '${t.id}')">✓ הפוך לפעיל</button>` : ''}
                             <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('teacher', '${t.id}')" title="מחק מורה">🗑️ מחק</button>
                           </div>
                         </td>
@@ -3541,6 +3938,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('counselor', '${c.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('counselor', '${c.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('counselor', '${c.id}')">🔀 תפקיד</button>
+                          ${!c.codeLocked ? `<button class="btn btn-success btn-sm" onclick="activateUserManually('counselor', '${c.id}')">✓ הפוך לפעיל</button>` : ''}
                           <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('counselor', '${c.id}')" title="מחק איש/אשת חינוך-טיפול">🗑️ מחק</button>
                         </div>
                       </td>
@@ -3582,6 +3980,7 @@
                           <button class="btn btn-outline btn-sm" onclick="copyInviteMessage('branchAdmin', '${a.id}')">📋 העתק</button>
                           <button class="btn btn-outline btn-sm" onclick="resetUserActivationCode('branchAdmin', '${a.id}')">🔄 קוד חדש</button>
                           <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal('branchAdmin', '${a.id}')">🔀 תפקיד</button>
+                          ${!a.codeLocked ? `<button class="btn btn-success btn-sm" onclick="activateUserManually('branchAdmin', '${a.id}')">✓ הפוך לפעיל</button>` : ''}
                           <button class="btn btn-danger-soft btn-sm" onclick="deleteUserAccount('branchAdmin', '${a.id}')" title="מחק מנהל סניף">🗑️ מחק</button>
                         </div>
                       </td>
@@ -4747,6 +5146,24 @@
     function renderActivationGate() {
       const email = pendingActivationUser?.email || '';
       const uid = pendingActivationUser?.uid || '';
+
+      if (pendingApprovalSent) {
+        return `
+          <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+            <div class="card" style="max-width:460px;width:100%;padding:32px 28px;box-shadow:var(--shadow-lg);text-align:center;">
+              <div style="width:64px;height:64px;border-radius:18px;background:var(--warning-soft);color:#b45309;font-size:2rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">⏳</div>
+              <h1 style="font-size:1.4rem;font-weight:800;margin-bottom:8px;">בקשתך נשלחה וממתינה לאישור</h1>
+              <p style="font-size:0.92rem;color:var(--text-secondary);margin-bottom:18px;line-height:1.6;">
+                מחובר כ-<strong>${email}</strong>.<br/>
+                ברגע שמנהל הסניף יאשר אותך במערכת, לחץ על הכפתור למטה כדי להיכנס!
+              </p>
+              <button class="btn btn-primary" style="width:100%;padding:12px;font-weight:700;margin-bottom:10px;" onclick="loadFromFirestore(pendingActivationUser)">🔄 בדוק אם אושרתי וכנס</button>
+              <button class="btn btn-outline btn-sm" style="width:100%;" onclick="logoutUser()">התנתק / החלף חשבון Google</button>
+            </div>
+          </div>
+        `;
+      }
+
       return `
         <div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:24px;">
           <div class="card" style="max-width:460px;width:100%;padding:32px 28px;box-shadow:var(--shadow-lg);">
@@ -4754,7 +5171,7 @@
               <div style="width:60px;height:60px;border-radius:16px;background:var(--teal);color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">היל״ה</div>
               <h1 style="font-size:1.4rem;font-weight:800;margin-bottom:6px;">🔐 אימות והפעלת חשבון</h1>
               <p style="font-size:0.9rem;color:var(--text-muted);">
-                מחובר כ-<strong>${email}</strong>. הזן את מספר הטלפון שלך ואת קוד ההפעלה בן 4 הספרות שקיבלת מהמורה או מהנהלת הסניף.
+                מחובר כ-<strong>${email}</strong>. הזן טלפון וקוד 4 ספרות, או שלח בקשת אישור ישירה למנהל הסניף.
               </p>
             </div>
 
@@ -4763,12 +5180,28 @@
                 <label class="form-label" for="actPhone">מספר טלפון</label>
                 <input type="tel" class="form-input tabular" id="actPhone" placeholder="050-0000000" required />
               </div>
-              <div class="form-group" style="margin-bottom:18px;">
+              <div class="form-group" style="margin-bottom:14px;">
                 <label class="form-label" for="actCode">קוד הפעלה (4 ספרות)</label>
                 <input type="text" class="form-input tabular" id="actCode" maxlength="4" placeholder="1234" required />
               </div>
-              <button type="submit" class="btn btn-teal" style="width:100%;padding:12px;font-weight:700;">✓ אמת וקשר חשבון</button>
+              <button type="submit" class="btn btn-teal" style="width:100%;padding:12px;font-weight:700;">✓ אמת עם קוד 4 ספרות</button>
             </form>
+
+            <div style="display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--text-muted);font-size:0.84rem;">
+              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+              <span>אין לך קוד? בקש אישור ידני</span>
+              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <select class="form-select" id="reqRoleSelect">
+                <option value="student">אני תלמיד/ה</option>
+                <option value="teacher">אני מורה</option>
+                <option value="counselor">אני מצוות חינוך-טיפול</option>
+                <option value="branchAdmin">אני מנהל/ת סניף</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary" style="width:100%;padding:11px;font-weight:700;" onclick="requestManualApproval()">📩 שלח בקשת אישור למנהל הסניף</button>
 
             ${uid ? `
               <div style="margin-top:14px;padding:10px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--text-muted);text-align:center;">
@@ -4780,6 +5213,29 @@
           </div>
         </div>
       `;
+    }
+
+    async function requestManualApproval() {
+      if (!fbDb || !pendingActivationUser) return;
+      const user = pendingActivationUser;
+      const requestedRole = document.getElementById('reqRoleSelect')?.value || 'student';
+      const phone = document.getElementById('actPhone')?.value.trim() || '';
+      try {
+        await fbDb.collection('pendingApprovals').doc(user.uid).set({
+          uid: user.uid,
+          email: (user.email || '').toLowerCase(),
+          name: user.displayName || user.email,
+          phone,
+          requestedRole,
+          requestedAt: new Date().toISOString()
+        });
+        pendingApprovalSent = true;
+        render();
+        showToast('הבקשה נשלחה למנהל הסניף!', 'success');
+      } catch (err) {
+        console.error('Request approval error:', err);
+        showToast('שגיאה בשליחת הבקשה (ודא שפרסמת את החוקים ב-Firestore)', 'error');
+      }
     }
 
     async function claimProfileWithCode() {
