@@ -4291,7 +4291,10 @@
                   ` : state.branchAdmins.map(a => `
                     <tr>
                       <td><strong>${a.name}</strong></td>
-                      <td class="tabular">${a.phone || '—'} · קוד: <strong>${a.activationCode || '—'}</strong></td>
+                      <td class="tabular">
+                        ${a.phone || '—'} · קוד: <strong>${a.activationCode || '—'}</strong>
+                        ${a.email ? `<div style="font-size:0.78rem;color:var(--text-muted);">${a.email}</div>` : ''}
+                      </td>
                       <td><span class="badge ${a.codeLocked ? 'badge-success' : 'badge-warning'}">${a.codeLocked ? '✓ מחובר' : 'ממתין להפעלה'}</span></td>
                       <td>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
