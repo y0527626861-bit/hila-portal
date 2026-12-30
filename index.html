@@ -4017,14 +4017,28 @@
       }
 
       if (isFirebaseConfigured && fbDb) {
-        await fbDb.collection('users').doc(req.uid).set({
-          role: roleVal,
-          roles: [roleVal],
-          name: baseObj.name,
-          email: baseObj.email,
-          profileId
-        }, { merge: true }).catch(() => {});
-        await fbDb.collection('pendingApprovals').doc(req.uid).delete().catch(() => {});
+        try {
+          await fbDb.collection('users').doc(req.uid).set({
+            role: roleVal,
+            roles: [roleVal],
+            name: baseObj.name,
+            email: baseObj.email,
+            profileId
+          }, { merge: true });
+          if (baseObj.email && baseObj.email.includes('@')) {
+            await fbDb.collection('emailIndex').doc(baseObj.email).set({
+              targetCollection: targetType === 'branchAdmin' ? 'branchAdmins' : targetType === 'counselor' ? 'counselors' : targetType === 'teacher' ? 'teachers' : 'students',
+              targetId: profileId,
+              role: roleVal,
+              name: baseObj.name
+            }, { merge: true }).catch(() => {});
+          }
+          await fbDb.collection('pendingApprovals').doc(req.uid).delete().catch(() => {});
+        } catch (err) {
+          console.error('Approve error:', err);
+          showToast('שגיאה בשמירת האישור ב-Firestore — ודא שפרסמת את ה-Rules המעודכנים!', 'error');
+          return;
+        }
       }
 
       state.pendingApprovals = (state.pendingApprovals || []).filter(p => p.uid !== uid);

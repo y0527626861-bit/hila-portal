@@ -52,7 +52,7 @@ service cloud.firestore {
     // Role definitions
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
       allow update, delete: if isAdmin();
     }
 
