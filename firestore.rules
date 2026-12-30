@@ -63,10 +63,16 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (
         isSignedIn() &&
-        resource.data.claimed == false &&
+        (!('claimedByUid' in resource.data) || resource.data.claimed == false || resource.data.claimedByUid == request.auth.uid) &&
         request.resource.data.claimed == true &&
         request.resource.data.claimedByUid == request.auth.uid
       );
+    }
+
+    // Email-to-role lookup (only the signed-in user with that exact email can read their own doc)
+    match /emailIndex/{emailKey} {
+      allow get: if isSignedIn() && userEmail() == emailKey;
+      allow list, write: if isAdmin();
     }
 
     // Global settings (point rules & reward tiers)

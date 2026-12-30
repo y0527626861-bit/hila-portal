@@ -1567,7 +1567,18 @@
         targetId: item.id,
         role: roleName,
         name: item.name || '',
-        claimed: !!item.codeLocked
+        claimed: !!(item.codeLocked && item.uid)
+      }, { merge: true });
+    }
+
+    function syncEmailIndexDoc(batch, colName, item, roleName) {
+      const email = String(item.email || '').trim().toLowerCase();
+      if (!email || !email.includes('@') || email.endsWith('@hila.local')) return;
+      batch.set(fbDb.collection('emailIndex').doc(email), {
+        targetCollection: colName,
+        targetId: item.id,
+        role: roleName,
+        name: item.name || ''
       }, { merge: true });
     }
 
@@ -1590,6 +1601,23 @@
           const email = (a.email || '').toLowerCase();
           fbDb.collection('branchAdmins').doc(a.id).set({ ...a, email }, { merge: true }).catch(() => {});
         });
+        const emailIdxBatch = fbDb.batch();
+        let hasEmailIdx = false;
+        [
+          ...state.teachers.map(x => ['teachers', x, 'teacher']),
+          ...state.counselors.map(x => ['counselors', x, 'counselor']),
+          ...state.branchAdmins.map(x => ['branchAdmins', x, 'admin']),
+          ...state.students.map(x => ['students', x, 'student'])
+        ].forEach(([col, item, roleName]) => {
+          const em = String(item.email || '').trim().toLowerCase();
+          if (em && em.includes('@') && !em.endsWith('@hila.local')) {
+            hasEmailIdx = true;
+            syncEmailIndexDoc(emailIdxBatch, col, item, roleName);
+          }
+        });
+        if (hasEmailIdx) {
+          emailIdxBatch.commit().catch(() => {});
+        }
         state.subjects.forEach(sub => {
           const t = state.teachers.find(tr => tr.id === sub.teacherId);
           const teacherEmail = t?.email ? t.email.toLowerCase() : '';
@@ -1682,6 +1710,25 @@
           ? [...userData.roles]
           : (userData?.role ? [userData.role] : []);
         let profileId = userData?.profileId || '';
+
+        if (!roles.length && userEmail) {
+          const emailIdxSnap = await fbDb.collection('emailIndex').doc(userEmail).get().catch(() => ({ exists: false }));
+          if (emailIdxSnap.exists) {
+            const idxData = emailIdxSnap.data();
+            roles = [idxData.role || 'student'];
+            profileId = idxData.targetId || '';
+            fbDb.collection('users').doc(user.uid).set({
+              role: roles[0],
+              roles,
+              name: idxData.name || user.displayName || userEmail,
+              email: userEmail,
+              profileId
+            }, { merge: true }).catch(() => {});
+            if (idxData.targetCollection && profileId) {
+              fbDb.collection(idxData.targetCollection).doc(profileId).set({ uid: user.uid, codeLocked: true }, { merge: true }).catch(() => {});
+            }
+          }
+        }
 
         if (!roles.length) {
           const matchedTeacher = state.teachers.find(t => (userEmail && (t.email || '').toLowerCase() === userEmail) || t.uid === user.uid);
@@ -5375,27 +5422,30 @@
               </p>
             </div>
 
-            <button class="btn btn-outline" style="width:100%;margin-bottom:18px;font-weight:700;padding:12px;" onclick="loginWithGoogle()">
-              <span style="font-size:1.1rem;font-weight:800;margin-left:6px;">G</span> התחברות מהירה באמצעות Google
+            <button class="btn btn-primary" style="width:100%;margin-bottom:14px;font-weight:700;padding:13px;font-size:1rem;" onclick="loginWithGoogle()">
+              <span style="font-size:1.15rem;font-weight:800;margin-left:6px;">G</span> התחברות מהירה באמצעות Google
             </button>
 
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;color:var(--text-muted);font-size:0.84rem;">
-              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
-              <span>או עם שם משתמש / אימייל וסיסמה</span>
-              <hr style="flex:1;border:none;border-top:1px solid var(--border);" />
-            </div>
+            <p style="font-size:0.82rem;color:var(--text-muted);text-align:center;margin-bottom:14px;">
+              קיבלת קוד הפעלה בן 4 ספרות? לחץ למעלה על <strong>התחברות באמצעות Google</strong> — הקוד יתבקש במסך הבא.
+            </p>
 
-            <form onsubmit="event.preventDefault(); loginWithCredentials('gateUsername', 'gatePassword');">
-              <div class="form-group">
-                <label class="form-label" for="gateUsername">שם משתמש או אימייל</label>
-                <input type="text" class="form-input" id="gateUsername" autocomplete="username" placeholder="הזן אימייל או שם משתמש" />
-              </div>
-              <div class="form-group" style="margin-bottom:18px;">
-                <label class="form-label" for="gatePassword">סיסמה</label>
-                <input type="password" class="form-input" id="gatePassword" autocomplete="current-password" placeholder="הזן סיסמה" />
-              </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-weight:700;">🔐 התחבר לפורטל</button>
-            </form>
+            <details style="margin-top:8px;border-top:1px solid var(--border);padding-top:12px;">
+              <summary style="cursor:pointer;font-size:0.84rem;color:var(--text-muted);text-align:center;list-style:none;">
+                כניסה עם שם משתמש וסיסמה (לבעלי סיסמה בלבד) ▾
+              </summary>
+              <form style="margin-top:12px;" onsubmit="event.preventDefault(); loginWithCredentials('gateUsername', 'gatePassword');">
+                <div class="form-group">
+                  <label class="form-label" for="gateUsername">שם משתמש או אימייל</label>
+                  <input type="text" class="form-input" id="gateUsername" autocomplete="username" placeholder="הזן אימייל או שם משתמש" />
+                </div>
+                <div class="form-group" style="margin-bottom:14px;">
+                  <label class="form-label" for="gatePassword">סיסמה</label>
+                  <input type="password" class="form-input" id="gatePassword" autocomplete="current-password" placeholder="הזן סיסמה" />
+                </div>
+                <button type="submit" class="btn btn-outline" style="width:100%;padding:10px;font-weight:700;">🔐 התחבר עם סיסמה</button>
+              </form>
+            </details>
           </div>
         </div>
       `;
@@ -5403,7 +5453,6 @@
 
     function renderActivationGate() {
       const email = pendingActivationUser?.email || '';
-      const uid = pendingActivationUser?.uid || '';
 
       if (pendingApprovalSent) {
         return `
@@ -5461,13 +5510,7 @@
             </div>
             <button type="button" class="btn btn-primary" style="width:100%;padding:11px;font-weight:700;" onclick="requestManualApproval()">📩 שלח בקשת אישור למנהל הסניף</button>
 
-            ${uid ? `
-              <div style="margin-top:14px;padding:10px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--text-muted);text-align:center;">
-                אם אתה מנהל המערכת הראשון, הגדר ב-Firestore תחת <code>users/${uid}</code> שדה <code>role: "admin"</code>
-              </div>
-            ` : ''}
-
-            <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;" onclick="logoutUser()">התנתק / החלף חשבון Google</button>
+            <button class="btn btn-outline btn-sm" style="width:100%;margin-top:14px;" onclick="logoutUser()">התנתק / החלף חשבון Google</button>
           </div>
         </div>
       `;
@@ -5510,7 +5553,7 @@
           return showToast('טלפון או קוד הפעלה שגויים. בדוק מול המורה או המנהל.', 'error');
         }
         const act = actSnap.data();
-        if (act.claimed) {
+        if (act.claimed && act.claimedByUid && act.claimedByUid !== pendingActivationUser.uid) {
           return showToast('קוד זה כבר הופעל בעבר. בקש קוד חדש מהנהלת הסניף.', 'error');
         }
 
