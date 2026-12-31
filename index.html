@@ -4410,15 +4410,35 @@
         arrMap[toType].push(userObj);
       }
 
-      if (isFirebaseConfigured && fbDb && userObj.uid) {
-        try {
-          await fbDb.collection('users').doc(userObj.uid).set({
+      if (isFirebaseConfigured && fbDb) {
+        const colMap = { student: 'students', teacher: 'teachers', counselor: 'counselors', branchAdmin: 'branchAdmins' };
+        if (colMap[fromType]) {
+          fbDb.collection(colMap[fromType]).doc(userObj.id).delete().catch(() => {});
+        }
+        if (fromType === 'student') {
+          fbDb.collection('leaderboard').doc(userObj.id).delete().catch(() => {});
+        }
+        if (colMap[toType]) {
+          fbDb.collection(colMap[toType]).doc(userObj.id).set(userObj, { merge: true }).catch(() => {});
+        }
+        if (userObj.email && userObj.email.includes('@')) {
+          fbDb.collection('emailIndex').doc(userObj.email.toLowerCase()).set({
+            targetCollection: colMap[toType],
+            targetId: userObj.id,
             role: roleVal,
-            roles: [roleVal],
-            name: userObj.name,
-            profileId: userObj.id
-          }, { merge: true });
-        } catch (e) {}
+            name: userObj.name
+          }, { merge: true }).catch(() => {});
+        }
+        if (userObj.uid) {
+          try {
+            await fbDb.collection('users').doc(userObj.uid).set({
+              role: roleVal,
+              roles: [roleVal],
+              name: userObj.name,
+              profileId: userObj.id
+            }, { merge: true });
+          } catch (e) {}
+        }
       }
 
       saveState();

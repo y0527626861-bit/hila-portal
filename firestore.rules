@@ -116,7 +116,7 @@ service cloud.firestore {
     // Students (Admin: all, Counselor: read all + notes only, Teacher: assigned only, Student: self read only)
     match /students/{studentId} {
       allow read: if isAdmin() || isCounselor() || isAssignedTeacher(resource.data) || isStudentOwner(resource.data);
-      allow create: if isAdmin() || hasRole('teacher');
+      allow create: if isAdmin() || hasRole('teacher') || (isSignedIn() && request.resource.data.uid == request.auth.uid);
       allow delete: if isAdmin();
       allow update: if isAdmin()
         || isAssignedTeacher(resource.data)
