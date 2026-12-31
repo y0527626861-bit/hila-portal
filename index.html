@@ -2490,6 +2490,285 @@
     }
 
     // ==================== STUDENT VIEW (READ-ONLY PROGRESS + PERSONAL PROFILE) ====================
+    // ==================== JERUSALEM EDUCATIONAL SEMINAR (6-7 JAN) ====================
+    const JERUSALEM_SEMINAR_DAYS = [
+      {
+        dayTitle: 'היום הראשון · יום רביעי, 6 בינואר — מצפת לירושלים',
+        stops: [
+          { time: '09:00', title: 'יציאה מצפת לירושלים (דרך כביש 6)', desc: 'המלצה: יציאה מוקדמת סביב 07:00 לזמן מרווח לדרך (ניתן להתפלל שחרית בבית הכנסת בלטרון).' },
+          { time: '12:00', title: 'דשא בלטרון — פתיחת הסמינר ("נושאים אותם על הגב")', desc: 'הפסקת בוקר, איסוף המדריך, חלוקת תרמילים וציוד קבוצתי לתחילת המסע.' },
+          { time: '13:30', title: 'עיר דוד, נקבת השילוח, מסלול עולי הרגל והכותל', desc: 'סיור בנקבת השילוח (המסלול הרטוב/היבש לפי התנאים), יציאה לשער האשפות, תפילת מנחה וזמן אישי בכותל המערבי.' },
+          { time: '15:30', title: 'אומגה בארמון הנציב', desc: 'תצפית מרהיבה על ירושלים ואתגר האומגה.' },
+          { time: '17:15', title: 'שער האריות והרובע היהודי — משחק משימה ברובע', desc: 'משחק משימות דיגיטלי מותאם לחומר הלימוד בהיסטוריה, תנ"ך וספרות!' },
+          { time: '19:30', title: 'אכסניה — נטילת ידיים, ארוחת ערב וקבלת חדרים', desc: 'ארוחת ערב חמה והתארגנות בחדרים.' },
+          { time: '21:30', title: 'פעילות ערב: היכרות עם מוצב נחל עוז ועיבוד הפעילות', desc: 'שיח קבוצתי ועיבוד משותף. 23:00 — לילה טוב.' }
+        ]
+      },
+      {
+        dayTitle: 'היום השני · יום חמישי, 7 בינואר — ירושלים המערבית וחזרה לצפת',
+        stops: [
+          { time: '07:00', title: 'השכמה, תפילה, ארוחת בוקר ופינוי חדרים', desc: 'העמסת הציוד ויציאה ליום השני.' },
+          { time: '08:45', title: 'יד ושם – השביל המחבר – הר הרצל', desc: 'הליכה בשביל המחבר בין הזיכרון לתקומה.' },
+          { time: '10:00', title: 'הר הרצל: חלקת גדולי האומה, בית מדרש והחלקה הצבאית', desc: 'סיור וחיבור לתקומה, בית מדרש ("דמוקרטיה מבראשית ועד בן גוריון"), וחיבור לפרויקט "נושאים אותם על הגב" בחלקה הצבאית.' },
+          { time: '13:00', title: 'מוזיאון הכנסת', desc: 'היכרות עם הדמוקרטיה הישראלית ובית הנבחרים.' },
+          { time: '14:15', title: 'שוק מחנה יהודה', desc: 'סיור בשוק, ארוחת צהריים ורכישת מאפים ירושלמים.' },
+          { time: '16:00', title: 'סיכום ועיבוד הסמינר', desc: 'סביב ערכת הקפה והמאפים הירושלמים בשמורת המסרק (או בבית ספר שדה שער הגיא בהתאם למזג האוויר), וחזרה לצפת.' }
+        ]
+      }
+    ];
+
+    const JERUSALEM_SEMINAR_QUIZZES = [
+      {
+        id: 'jq1',
+        station: 'עיר דוד ונקבת השילוח',
+        subjectTag: 'תנ"ך והיסטוריה (12 שנו"ל)',
+        points: 15,
+        question: 'מי חפר את נקבת השילוח כדי להזרים מים לתוך ירושלים לקראת המצור האשורי?',
+        options: ['חזקיהו המלך', 'שלמה המלך', 'הורדוס'],
+        correctIdx: 0
+      },
+      {
+        id: 'jq2',
+        station: 'שער האריות והרובע היהודי',
+        subjectTag: 'היסטוריה (12 שנו"ל)',
+        points: 15,
+        question: 'איזו יחידה פרצה דרך שער האריות במלחמת ששת הימים (1967)?',
+        options: ['חטיבת גולני', 'חטיבת הצנחנים (55)', 'חטיבת הראל'],
+        correctIdx: 1
+      },
+      {
+        id: 'jq3',
+        station: 'משימת ספרות ברובע',
+        subjectTag: 'ספרות (12 שנו"ל)',
+        points: 15,
+        question: 'מי כתב את שיר הכיסופים לציון "לבי במזרח ואנכי בסוף מערב"?',
+        options: ['רבי יהודה הלוי', 'חיים נחמן ביאליק', 'שלמה אבן גבירול'],
+        correctIdx: 0
+      },
+      {
+        id: 'jq4',
+        station: 'הר הרצל — מדמוקרטיה מבראשית ועד בן גוריון',
+        subjectTag: 'היסטוריה ואזרחות',
+        points: 15,
+        question: 'איזה מסמך מכונן הכריז דוד בן-גוריון בה׳ באייר תש״ח (14.5.1948)?',
+        options: ['חוק השבות', 'מגילת העצמאות', 'אמנת ירושלים'],
+        correctIdx: 1
+      },
+      {
+        id: 'jq5',
+        station: 'מוזיאון הכנסת',
+        subjectTag: 'אזרחות ודמוקרטיה',
+        points: 15,
+        question: 'כמה חברי כנסת מכהנים בכנסת ישראל?',
+        options: ['100 חברי כנסת', '120 חברי כנסת', '80 חברי כנסת'],
+        correctIdx: 1
+      }
+    ];
+
+    async function saveSeminarStudentUpdate(st) {
+      if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
+        try {
+          await fbDb.collection('students').doc(st.id).set({
+            seminarTrip: st.seminarTrip,
+            points: st.points
+          }, { merge: true });
+          fbDb.collection('leaderboard').doc(st.id).set(buildLeaderboardEntry(st), { merge: true }).catch(() => {});
+        } catch (err) {
+          console.warn('Seminar save error:', err);
+          showToast('שגיאה בשמירת נתוני הסמינר לענן', 'error');
+          return false;
+        }
+      } else {
+        saveState();
+      }
+      return true;
+    }
+
+    async function toggleSeminarRsvp(studentId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      if (st.seminarTrip.rsvp) return showToast('כבר נרשמת לסמינר ירושלים! 🎉', 'info');
+      st.seminarTrip.rsvp = true;
+      st.seminarTrip.rsvpAt = new Date().toISOString();
+      st.points = (st.points || 0) + 10;
+      const ok = await saveSeminarStudentUpdate(st);
+      if (ok) {
+        render();
+        showToast('נרשמת לסמינר ירושלים! קיבלת +10 נקודות בונוס 🎒🏆', 'success');
+      }
+    }
+
+    async function answerSeminarQuiz(studentId, quizId, optionIdx) {
+      const st = getStudentById(studentId);
+      const q = JERUSALEM_SEMINAR_QUIZZES.find(item => item.id === quizId);
+      if (!st || !q) return;
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      if (!st.seminarTrip.answered) st.seminarTrip.answered = {};
+      if (st.seminarTrip.answered[quizId]) return;
+
+      if (Number(optionIdx) !== q.correctIdx) {
+        return showToast('כמעט! נסה/י תשובה אחרת או היעזר/י במדריך 😉', 'warning');
+      }
+      st.seminarTrip.answered[quizId] = true;
+      st.points = (st.points || 0) + q.points;
+      const ok = await saveSeminarStudentUpdate(st);
+      if (ok) {
+        render();
+        showToast(`כל הכבוד! תשובה נכונה ב"${q.station}" (+${q.points} נקודות) 🎉`, 'success');
+      }
+    }
+
+    async function saveSeminarReflection(studentId) {
+      const st = getStudentById(studentId);
+      const input = document.getElementById('seminarReflectionInput');
+      if (!st || !input) return;
+      const text = input.value.trim();
+      if (!text) return showToast('כתוב/י משפט קצר לסיכום לפני השמירה', 'warning');
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      const firstTime = !st.seminarTrip.reflection;
+      st.seminarTrip.reflection = text;
+      if (firstTime) {
+        st.points = (st.points || 0) + 10;
+      }
+      const ok = await saveSeminarStudentUpdate(st);
+      if (ok) {
+        render();
+        showToast(firstTime ? 'הרפלקציה נשמרה! קיבלת +10 נקודות ✍️🏆' : 'הרפלקציה עודכנה בהצלחה!', 'success');
+      }
+    }
+
+    function renderJerusalemSeminarSection(student) {
+      const trip = student.seminarTrip || { rsvp: false, answered: {}, reflection: '' };
+      const answered = trip.answered || {};
+      const doneCount = Object.keys(answered).filter(k => answered[k]).length;
+      const totalQ = JERUSALEM_SEMINAR_QUIZZES.length;
+
+      return `
+        <div style="display:flex;flex-direction:column;gap:18px;">
+          <section class="card" style="background:linear-gradient(135deg,#fffbeb,#eff6ff);border:2px solid #f59e0b;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+              <div>
+                <h2 class="card-title" style="color:#92400e;font-size:1.25rem;">🗺️ הסמינר היהודי: מצפת לירושלים (6–7 בינואר)</h2>
+                <p style="font-size:0.9rem;color:#78350f;margin-top:4px;">
+                  מסע לימודי להשלמת תלקיטים בהיסטוריה וספרות (12 שנו"ל), עם תחנות שטח, חידות וצבירת נקודות לפודיום!
+                </p>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                ${trip.rsvp
+                  ? `<span class="badge badge-success" style="font-size:0.95rem;padding:8px 14px;">✓ נרשמת לסמינר! נתראה באוטובוס 🚌</span>`
+                  : `<button class="btn btn-primary" style="font-weight:800;box-shadow:0 4px 12px rgba(15,76,129,0.25);" onclick="toggleSeminarRsvp('${student.id}')">✋ אני מגיע/ה לסמינר! (+10 נק׳)</button>`
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">🧩 חידון ומשימות הסמינר (${doneCount}/${totalQ} הושלמו)</h3>
+                <p style="font-size:0.84rem;color:var(--text-muted);">ענה/י על השאלות בכל תחנה בסיור וצבור/י נקודות ישירות לפודיום!</p>
+              </div>
+              <span class="badge ${doneCount === totalQ ? 'badge-success' : 'badge-primary'} tabular">${doneCount} / ${totalQ}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;">
+              ${JERUSALEM_SEMINAR_QUIZZES.map((q, idx) => {
+                const isDone = !!answered[q.id];
+                return `
+                  <div style="border:1.5px solid ${isDone ? '#10b981' : 'var(--border)'};background:${isDone ? '#ecfdf5' : '#fff'};border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span class="badge badge-neutral">${idx + 1}. ${q.station}</span>
+                      <span class="badge ${isDone ? 'badge-success' : 'badge-warning'}">${isDone ? '✓ הושלם' : `+${q.points} נק׳`}</span>
+                    </div>
+                    <div style="font-size:0.78rem;color:var(--primary);font-weight:700;">📘 ${q.subjectTag}</div>
+                    <div style="font-weight:700;font-size:0.95rem;color:var(--text);">${q.question}</div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      ${q.options.map((opt, oi) => {
+                        const isCorrect = isDone && oi === q.correctIdx;
+                        return `
+                          <button type="button" class="btn btn-sm ${isCorrect ? 'btn-success' : 'btn-outline'}" style="justify-content:flex-start;text-align:right;white-space:normal;" ${isDone ? 'disabled' : ''} onclick="answerSeminarQuiz('${student.id}', '${q.id}', ${oi})">
+                            ${isCorrect ? '✓ ' : ''}${opt}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
+              <label class="form-label">✍️ רפלקציה לסיכום הסמינר (+10 נק׳): מה הרגע שהכי נגע בך במסע?</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" id="seminarReflectionInput" class="form-input" style="flex:1;min-width:220px;" value="${(trip.reflection || '').replace(/"/g, '&quot;')}" placeholder="למשל: התפילה בכותל, הביקור בהר הרצל, משחק המשימות ברובע..." />
+                <button class="btn btn-teal" onclick="saveSeminarReflection('${student.id}')">💾 שמור סיכום</button>
+              </div>
+            </div>
+          </section>
+
+          <div class="grid-2">
+            ${JERUSALEM_SEMINAR_DAYS.map(day => `
+              <section class="card">
+                <h3 class="card-title" style="margin-bottom:12px;color:var(--primary);">${day.dayTitle}</h3>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${day.stops.map(stop => `
+                    <div style="display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);">
+                      <span class="badge badge-primary tabular" style="flex-shrink:0;">${stop.time}</span>
+                      <div>
+                        <div style="font-weight:700;font-size:0.92rem;">${stop.title}</div>
+                        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">${stop.desc}</div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminSeminarTab() {
+      const registered = state.students.filter(s => s.seminarTrip?.rsvp);
+      return `
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🗺️ מעקב סמינר ירושלים (6–7 בינואר)</h2>
+              <p style="font-size:0.86rem;color:var(--text-muted);">רשימת התלמידים שאישרו הגעה לסמינר והתקדמותם במשימות השטח</p>
+            </div>
+            <span class="badge badge-success tabular">${registered.length} / ${state.students.length} אישרו הגעה</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>תלמיד/ה</th>
+                  <th>אישור הגעה</th>
+                  <th>משימות שהושלמו</th>
+                  <th>רפלקציה / סיכום</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.students.map(s => {
+                  const trip = s.seminarTrip || {};
+                  const ansCount = Object.keys(trip.answered || {}).filter(k => trip.answered[k]).length;
+                  return `
+                    <tr>
+                      <td><strong>${s.name}</strong></td>
+                      <td>${trip.rsvp ? '<span class="badge badge-success">✋ מגיע/ה</span>' : '<span class="badge badge-neutral">טרם אישר/ה</span>'}</td>
+                      <td class="tabular"><strong>${ansCount}</strong> / ${JERUSALEM_SEMINAR_QUIZZES.length}</td>
+                      <td style="font-size:0.84rem;color:var(--text-secondary);">${trip.reflection || '—'}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
     function renderStudentView() {
       const student = getStudentById(state.activeStudentId) || state.students[0];
       if (!student) {
@@ -3825,6 +4104,7 @@
           <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ואישורים ${pendingCount ? `(${pendingCount} ממתינים)` : ''}</button>
           <button class="tab-btn ${state.adminTab === 'notes' ? 'active' : ''}" onclick="state.adminTab='notes';saveState();render();">💬 יומן הערות ותחושות</button>
           <button class="tab-btn ${state.adminTab === 'galleries' ? 'active' : ''}" onclick="state.adminTab='galleries';saveState();render();">📸 גלריות ותמונות</button>
+          <button class="tab-btn ${state.adminTab === 'seminar' ? 'active' : ''}" onclick="state.adminTab='seminar';saveState();render();">🗺️ סמינר ירושלים</button>
           <button class="tab-btn ${state.adminTab === 'points' ? 'active' : ''}" onclick="state.adminTab='points';saveState();render();">⚙️ מנוע נקודות ופרסים</button>
         </div>
 
@@ -3832,6 +4112,7 @@
         ${state.adminTab === 'users' ? renderAdminUsers() : ''}
         ${state.adminTab === 'notes' ? renderAdminNotesFeed() : ''}
         ${state.adminTab === 'galleries' ? renderGalleryBrowser(true) : ''}
+        ${state.adminTab === 'seminar' ? renderAdminSeminarTab() : ''}
         ${state.adminTab === 'points' ? renderAdminPointsEngine() : ''}
       `;
     }
