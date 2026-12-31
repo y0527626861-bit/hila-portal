@@ -1754,14 +1754,41 @@
           }
         }
 
-        // Unlinked first-time user (email not in system) -> show activation / manual approval screen
+        // Auto-register any first-time Google sign-in user as a student (no one-time code required)
         if (!roles.length) {
-          const paSnap = await fbDb.collection('pendingApprovals').doc(user.uid).get().catch(() => ({ exists: false }));
-          pendingApprovalSent = paSnap.exists;
-          pendingActivationUser = user;
-          currentAuthUser = null;
-          render();
-          return;
+          const newStudentId = 'st' + Date.now();
+          const newStudent = {
+            id: newStudentId,
+            name: user.displayName || userEmail || 'תלמיד חדש',
+            phone: '',
+            email: userEmail,
+            username: userEmail || ('u.' + Math.floor(Math.random() * 900 + 100)),
+            authType: 'google',
+            activationCode: '',
+            codeLocked: true,
+            uid: user.uid,
+            points: 0,
+            attendanceCount: 0,
+            lastActivityDays: 0,
+            consecutiveAbsences: 0,
+            presentTodayBySubject: {},
+            redeemedRewards: [],
+            subjectIds: [],
+            progress: {},
+            notes: [],
+            documents: []
+          };
+          await fbDb.collection('users').doc(user.uid).set({
+            role: 'student',
+            roles: ['student'],
+            name: newStudent.name,
+            email: userEmail,
+            profileId: newStudentId
+          }, { merge: true });
+          await fbDb.collection('students').doc(newStudentId).set(newStudent);
+          await fbDb.collection('leaderboard').doc(newStudentId).set(buildLeaderboardEntry(newStudent), { merge: true }).catch(() => {});
+          roles = ['student'];
+          profileId = newStudentId;
         }
 
         const primaryRole = userData?.defaultRole && roles.includes(userData.defaultRole)
