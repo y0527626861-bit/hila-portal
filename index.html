@@ -1822,10 +1822,17 @@
             fbDb.collection('pendingApprovals').get().catch(() => emptySnap)
           ]);
           if (!subSnap.empty) state.subjects = subSnap.docs.map(d => d.data());
-          if (!stSnap.empty) state.students = stSnap.docs.map(d => d.data());
+          state.students = stSnap.empty ? [] : stSnap.docs.map(d => d.data());
           if (!cSnap.empty) state.counselors = cSnap.docs.map(d => d.data());
           if (!baSnap.empty) state.branchAdmins = baSnap.docs.map(d => d.data());
           state.pendingApprovals = paListSnap.empty ? [] : paListSnap.docs.map(d => d.data());
+          const validStudentIds = new Set(state.students.map(s => s.id));
+          (state.leaderboard || []).forEach(lb => {
+            if (lb && lb.id && !validStudentIds.has(lb.id)) {
+              fbDb.collection('leaderboard').doc(lb.id).delete().catch(() => {});
+            }
+          });
+          state.leaderboard = (state.leaderboard || []).filter(lb => lb && validStudentIds.has(lb.id));
           if (stSnap.empty && subSnap.empty && state.students.length > 0) {
             await syncStateToFirestore().catch(() => {});
           } else if (state.students.length > 0) {
@@ -4639,8 +4646,11 @@
         const idx = arr.findIndex(u => u.id === userId);
         if (idx !== -1) arr.splice(idx, 1);
       }
-      if (roleType === 'student' && state.activeStudentId === userId) {
-        state.activeStudentId = state.students[0]?.id || '';
+      if (roleType === 'student') {
+        state.leaderboard = (state.leaderboard || []).filter(item => item.id !== userId);
+        if (state.activeStudentId === userId) {
+          state.activeStudentId = state.students[0]?.id || '';
+        }
       }
       if (roleType === 'teacher' && state.activeTeacherId === userId) {
         ensureTeacherSelection();
@@ -4651,9 +4661,15 @@
         if (colName) {
           fbDb.collection(colName).doc(userId).delete().catch(() => {});
         }
+        if (roleType === 'student') {
+          fbDb.collection('leaderboard').doc(userId).delete().catch(() => {});
+        }
         const np = normalizePhone(userObj.phone);
         if (np && userObj.activationCode) {
           fbDb.collection('activations').doc(`${np}_${userObj.activationCode}`).delete().catch(() => {});
+        }
+        if (userObj.email && userObj.email.includes('@')) {
+          fbDb.collection('emailIndex').doc(userObj.email.toLowerCase()).delete().catch(() => {});
         }
         if (userObj.uid) {
           fbDb.collection('users').doc(userObj.uid).delete().catch(() => {});
