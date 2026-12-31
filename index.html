@@ -2621,31 +2621,282 @@
 
     // ==================== STUDENT VIEW (READ-ONLY PROGRESS + PERSONAL PROFILE) ====================
     // ==================== JERUSALEM EDUCATIONAL SEMINAR (6-7 JAN) ====================
-    const JERUSALEM_SEMINAR_DAYS = [
+    let seminarActiveStopIdx = 0;
+    let seminarTouchStartX = 0;
+
+    const JERUSALEM_PACKING_ITEMS = [
+      { id: 'pk_tefillin', label: 'תפילין וסידור', icon: '📿' },
+      { id: 'pk_shoes', label: 'נעליים להליכה במים (נקבת השילוח)', icon: '👟' },
+      { id: 'pk_warm', label: 'בגד חם לערב בירושלים', icon: '🧥' },
+      { id: 'pk_water', label: 'בקבוק מים + נשנוש לדרך', icon: '💧' },
+      { id: 'pk_charger', label: 'פנס / מטען נייד מלא', icon: '🔋' }
+    ];
+
+    const JERUSALEM_SEMINAR_STOPS = [
       {
-        dayTitle: 'היום הראשון · יום רביעי, 6 בינואר — מצפת לירושלים',
-        stops: [
-          { time: '09:00', title: 'יציאה מצפת לירושלים (דרך כביש 6)', desc: 'המלצה: יציאה מוקדמת סביב 07:00 לזמן מרווח לדרך (ניתן להתפלל שחרית בבית הכנסת בלטרון).' },
-          { time: '12:00', title: 'דשא בלטרון — פתיחת הסמינר ("נושאים אותם על הגב")', desc: 'הפסקת בוקר, איסוף המדריך, חלוקת תרמילים וציוד קבוצתי לתחילת המסע.' },
-          { time: '13:30', title: 'עיר דוד, נקבת השילוח, מסלול עולי הרגל והכותל', desc: 'סיור בנקבת השילוח (המסלול הרטוב/היבש לפי התנאים), יציאה לשער האשפות, תפילת מנחה וזמן אישי בכותל המערבי.' },
-          { time: '15:30', title: 'אומגה בארמון הנציב', desc: 'תצפית מרהיבה על ירושלים ואתגר האומגה.' },
-          { time: '17:15', title: 'שער האריות והרובע היהודי — משחק משימה ברובע', desc: 'משחק משימות דיגיטלי מותאם לחומר הלימוד בהיסטוריה, תנ"ך וספרות!' },
-          { time: '19:30', title: 'אכסניה — נטילת ידיים, ארוחת ערב וקבלת חדרים', desc: 'ארוחת ערב חמה והתארגנות בחדרים.' },
-          { time: '21:30', title: 'פעילות ערב: היכרות עם מוצב נחל עוז ועיבוד הפעילות', desc: 'שיח קבוצתי ועיבוד משותף. 23:00 — לילה טוב.' }
-        ]
+        id: 'stop_tzfat',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '09:00',
+        emoji: '🚌',
+        shortTitle: 'יוצאים מצפת',
+        title: 'יציאה מצפת לירושלים',
+        location: 'צפת ← כביש 6 דרום',
+        mapUrl: 'https://maps.google.com/?q=Safed+Israel',
+        art: 'bus',
+        summary: 'עולים לאוטובוס, מכירים את החבר׳ה ויוצאים למסע מצפת לירושלים! (המלצה: יציאה מוקדמת סביב 07:00).',
+        highlights: ['נסיעה משותפת עם מוזיקה ואווירה', 'הכנה למשימות הסמינר בדרך', 'אפשרות לתפילת שחרית בלטרון']
       },
       {
-        dayTitle: 'היום השני · יום חמישי, 7 בינואר — ירושלים המערבית וחזרה לצפת',
-        stops: [
-          { time: '07:00', title: 'השכמה, תפילה, ארוחת בוקר ופינוי חדרים', desc: 'העמסת הציוד ויציאה ליום השני.' },
-          { time: '08:45', title: 'יד ושם – השביל המחבר – הר הרצל', desc: 'הליכה בשביל המחבר בין הזיכרון לתקומה.' },
-          { time: '10:00', title: 'הר הרצל: חלקת גדולי האומה, בית מדרש והחלקה הצבאית', desc: 'סיור וחיבור לתקומה, בית מדרש ("דמוקרטיה מבראשית ועד בן גוריון"), וחיבור לפרויקט "נושאים אותם על הגב" בחלקה הצבאית.' },
-          { time: '13:00', title: 'מוזיאון הכנסת', desc: 'היכרות עם הדמוקרטיה הישראלית ובית הנבחרים.' },
-          { time: '14:15', title: 'שוק מחנה יהודה', desc: 'סיור בשוק, ארוחת צהריים ורכישת מאפים ירושלמים.' },
-          { time: '16:00', title: 'סיכום ועיבוד הסמינר', desc: 'סביב ערכת הקפה והמאפים הירושלמים בשמורת המסרק (או בבית ספר שדה שער הגיא בהתאם למזג האוויר), וחזרה לצפת.' }
-        ]
+        id: 'stop_latrun',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '12:00',
+        emoji: '🎒',
+        shortTitle: 'לטרון',
+        title: 'פתיחת הסמינר בלטרון: "נושאים אותם על הגב"',
+        location: 'פארק לטרון',
+        mapUrl: 'https://maps.google.com/?q=Latrun+Israel',
+        art: 'latrun',
+        summary: 'עצירת בוקר בדשא בלטרון, פוגשים את המדריך, מקבלים תרמילים ופותחים את פרויקט "נושאים אותם על הגב".',
+        highlights: ['הפסקת בוקר בדשא ירוק', 'חלוקת תרמילים וציוד קבוצתי', 'פתיחת המסע והכרת סיפורי הגבורה']
+      },
+      {
+        id: 'stop_david',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '13:30',
+        emoji: '🔦',
+        shortTitle: 'עיר דוד',
+        title: 'עיר דוד, נקבת השילוח והכותל המערבי',
+        location: 'עיר דוד ← שער האשפות ← הכותל',
+        mapUrl: 'https://maps.google.com/?q=City+of+David+Jerusalem',
+        art: 'shiloah',
+        summary: 'הולכים עם פנסים בתוך נקבת השילוח הקדומה, עולים במסלול עולי הרגל ויוצאים לתפילת מנחה וזמן אישי בכותל!',
+        highlights: ['הליכה חווייתית בנקבת השילוח (רטוב/יבש)', 'מסלול עולי הרגל לירושלים העתיקה', 'תפילת מנחה וזמן אישי מול אבני הכותל'],
+        quizId: 'jq1'
+      },
+      {
+        id: 'stop_zipline',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '15:30',
+        emoji: '🦅',
+        shortTitle: 'האומגה',
+        title: 'אומגה בארמון הנציב',
+        location: 'טיילת ארמון הנציב, ירושלים',
+        mapUrl: 'https://maps.google.com/?q=Armon+HaNetziv+Promenade+Jerusalem',
+        art: 'zipline',
+        summary: 'אדרנלין טהור מול הנוף הכי יפה של ירושלים העתיקה — גולשים באומגה מעל העיר!',
+        highlights: ['תצפית פנורמית על כל ירושלים', 'גלישה באומגה ואתגר אומץ קבוצתי']
+      },
+      {
+        id: 'stop_rovaa',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '17:15',
+        emoji: '🗝️',
+        shortTitle: 'הרובע היהודי',
+        title: 'שער האריות והרובע — משחק משימה דיגיטלי',
+        location: 'שער האריות והרובע היהודי',
+        mapUrl: 'https://maps.google.com/?q=Jewish+Quarter+Jerusalem',
+        art: 'rovaa',
+        summary: 'משחק משימות תחרותי בסמטאות הרובע היהודי! משלימים תלקיטים בהיסטוריה, תנ"ך וספרות תוך כדי תנועה.',
+        highlights: ['מירוץ משימות בין סמטאות הרובע', 'חיבור חי לחומר הלימוד (12 שנ"ל)', 'נקודות בונוס לפודיום על פתרון החידות'],
+        quizId: 'jq2',
+        quizId2: 'jq3'
+      },
+      {
+        id: 'stop_hostel',
+        day: 1,
+        dayLabel: 'יום א׳ · 6.1',
+        time: '19:30',
+        emoji: '🔥',
+        shortTitle: 'אכסניה ולילה',
+        title: 'ארוחת ערב, חדרים ופעילות ערב (נחל עוז)',
+        location: 'אכסניית הסמינר, ירושלים',
+        mapUrl: 'https://maps.google.com/?q=Jerusalem',
+        art: 'evening',
+        summary: 'ארוחת ערב חמה, התארגנות בחדרים, וב-21:30 פעילות ערב משמעותית: היכרות עם מוצב נחל עוז ועיבוד משותף.',
+        highlights: ['19:30 נטילת ידיים, ארוחת ערב וקבלת חדרים', '21:30 פעילות ערב ועיבוד על מוצב נחל עוז', '23:00 לילה טוב לקראת היום השני']
+      },
+      {
+        id: 'stop_yad',
+        day: 2,
+        dayLabel: 'יום ב׳ · 7.1',
+        time: '08:45',
+        emoji: '🕯️',
+        shortTitle: 'יד ושם',
+        title: 'יד ושם — השביל המחבר אל הר הרצל',
+        location: 'הר הזיכרון, ירושלים',
+        mapUrl: 'https://maps.google.com/?q=Yad+Vashem+Jerusalem',
+        art: 'yadvashem',
+        summary: 'לאחר תפילה וארוחת בוקר (07:00), הולכים בשביל המחבר בין הזיכרון לתקומה.',
+        highlights: ['07:00 השכמה, תפילה, ארוחת בוקר ופינוי חדרים', 'הליכה משותפת בשביל המחבר', 'חיבור בין שואה לתקומה']
+      },
+      {
+        id: 'stop_herzl',
+        day: 2,
+        dayLabel: 'יום ב׳ · 7.1',
+        time: '10:00',
+        emoji: '🕊️',
+        shortTitle: 'הר הרצל',
+        title: 'הר הרצל: בית מדרש ו"נושאים אותם על הגב"',
+        location: 'הר הרצל, ירושלים',
+        mapUrl: 'https://maps.google.com/?q=Mount+Herzl+Jerusalem',
+        art: 'herzl',
+        summary: 'ביקור בחלקת גדולי האומה, בית מדרש ("דמוקרטיה מבראשית ועד בן גוריון") וסגירת מעגל בחלקה הצבאית.',
+        highlights: ['סיור בחלקת גדולי האומה', 'בית מדרש: מדמוקרטיה בראשיתית ועד בן-גוריון', 'חלקה צבאית — חיבור לפרויקט "נושאים אותם על הגב"'],
+        quizId: 'jq4'
+      },
+      {
+        id: 'stop_knesset',
+        day: 2,
+        dayLabel: 'יום ב׳ · 7.1',
+        time: '13:00',
+        emoji: '🏛️',
+        shortTitle: 'הכנסת',
+        title: 'מוזיאון הכנסת',
+        location: 'קריית הממשלה, ירושלים',
+        mapUrl: 'https://maps.google.com/?q=Knesset+Museum+Jerusalem',
+        art: 'knesset',
+        summary: 'סיור אינטראקטיבי במוזיאון הכנסת — איך פועלת הדמוקרטיה הישראלית ואיך מתקבלות החלטות.',
+        highlights: ['תצוגות אינטראקטיביות על הכנסת', 'היכרות עם חוקים ומנהיגים בהיסטוריה'],
+        quizId: 'jq5'
+      },
+      {
+        id: 'stop_shuk',
+        day: 2,
+        dayLabel: 'יום ב׳ · 7.1',
+        time: '14:15',
+        emoji: '🥐',
+        shortTitle: 'מחנה יהודה',
+        title: 'שוק מחנה יהודה + קפה ומאפים לסיכום!',
+        location: 'שוק מחנה יהודה ← שמורת המסרק / שער הגיא',
+        mapUrl: 'https://maps.google.com/?q=Mahane+Yehuda+Market+Jerusalem',
+        art: 'shuk',
+        summary: 'זמן חופשי, אווירה וארוחת צהריים בשוק מחנה יהודה! קונים מאפים ירושלמים חמים ויוצאים לעיבוד וסיכום סביב ערכת הקפה.',
+        highlights: ['14:30 סיור וארוחת צהריים בשוק מחנה יהודה', '16:00 סיכום סביב ערכת הקפה והמאפים (שמורת המסרק / שער הגיא)', 'חזרה לצפת עם חוויות לכל החיים!'],
+        isFinalReflection: true
       }
     ];
+
+    function renderSeminarStationSvg(art) {
+      const arts = {
+        bus: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gBus" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gBus)"/>
+          <circle cx="510" cy="42" r="24" fill="#fde047" opacity="0.9"/>
+          <path d="M0 140 Q140 95 290 130 T600 115 L600 180 L0 180 Z" fill="#1e293b" opacity="0.35"/>
+          <path d="M0 152 L600 152 L600 180 L0 180 Z" fill="#334155"/>
+          <line x1="20" y1="166" x2="580" y2="166" stroke="#fde047" stroke-width="4" stroke-dasharray="22 16"/>
+          <rect x="210" y="96" width="180" height="54" rx="12" fill="#f8fafc"/>
+          <rect x="224" y="106" width="38" height="22" rx="4" fill="#38bdf8"/>
+          <rect x="268" y="106" width="38" height="22" rx="4" fill="#38bdf8"/>
+          <rect x="312" y="106" width="38" height="22" rx="4" fill="#38bdf8"/>
+          <rect x="356" y="106" width="24" height="22" rx="4" fill="#7dd3fc"/>
+          <circle cx="246" cy="150" r="11" fill="#0f172a"/><circle cx="246" cy="150" r="5" fill="#94a3b8"/>
+          <circle cx="354" cy="150" r="11" fill="#0f172a"/><circle cx="354" cy="150" r="5" fill="#94a3b8"/>
+        </svg>`,
+        latrun: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gLat" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gLat)"/>
+          <circle cx="95" cy="45" r="24" fill="#fef08a"/>
+          <path d="M0 130 Q180 85 360 125 T600 110 L600 180 L0 180 Z" fill="#166534"/>
+          <path d="M0 150 Q220 120 440 148 T600 140 L600 180 L0 180 Z" fill="#22c55e" opacity="0.7"/>
+          <rect x="275" y="75" width="50" height="65" rx="10" fill="#b45309"/>
+          <rect x="285" y="92" width="30" height="24" rx="5" fill="#f59e0b"/>
+          <path d="M286 75 Q300 58 314 75" fill="none" stroke="#78350f" stroke-width="5"/>
+        </svg>`,
+        shiloah: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gShi" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gShi)"/>
+          <path d="M180 180 L180 70 Q300 15 420 70 L420 180 Z" fill="#334155"/>
+          <path d="M210 180 L210 85 Q300 40 390 85 L390 180 Z" fill="#0f172a"/>
+          <path d="M100 145 Q300 125 500 145 L600 180 L0 180 Z" fill="#0284c7" opacity="0.75"/>
+          <polygon points="300,88 235,148 365,148" fill="#fef08a" opacity="0.32"/>
+          <circle cx="300" cy="88" r="10" fill="#fde047"/>
+          <rect x="445" y="68" width="44" height="28" fill="#eab308" opacity="0.25" rx="3"/>
+          <rect x="495" y="68" width="44" height="28" fill="#eab308" opacity="0.2" rx="3"/>
+        </svg>`,
+        zipline: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gZip" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gZip)"/>
+          <circle cx="480" cy="52" r="28" fill="#fde047" opacity="0.85"/>
+          <path d="M0 150 Q180 100 380 138 T600 120 L600 180 L0 180 Z" fill="#451a03" opacity="0.65"/>
+          <line x1="20" y1="30" x2="580" y2="120" stroke="#f8fafc" stroke-width="3"/>
+          <circle cx="290" cy="72" r="8" fill="#fde047"/>
+          <line x1="290" y1="80" x2="290" y2="105" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+          <line x1="290" y1="90" x2="274" y2="80" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <line x1="290" y1="90" x2="306" y2="80" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        </svg>`,
+        rovaa: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gRov" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eab308"/><stop offset="100%" stop-color="#92400e"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gRov)"/>
+          <rect x="60" y="95" width="480" height="85" fill="#fef3c7" opacity="0.22"/>
+          <path d="M120 180 L120 85 Q175 45 230 85 L230 180 Z" fill="#78350f" opacity="0.55"/>
+          <path d="M245 180 L245 75 Q300 35 355 75 L355 180 Z" fill="#78350f" opacity="0.7"/>
+          <path d="M370 180 L370 85 Q425 45 480 85 L480 180 Z" fill="#78350f" opacity="0.55"/>
+          <rect x="90" y="75" width="22" height="20" fill="#fde68a" opacity="0.5"/>
+          <rect x="130" y="75" width="22" height="20" fill="#fde68a" opacity="0.5"/>
+          <rect x="448" y="75" width="22" height="20" fill="#fde68a" opacity="0.5"/>
+          <circle cx="300" cy="110" r="14" fill="#fde047"/>
+        </svg>`,
+        evening: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gEve" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#312e81"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gEve)"/>
+          <circle cx="110" cy="40" r="3" fill="#fff"/><circle cx="210" cy="26" r="2.5" fill="#fff"/><circle cx="390" cy="34" r="3" fill="#fff"/><circle cx="480" cy="52" r="2.5" fill="#fff"/>
+          <path d="M470 30 A20 20 0 1 0 495 55 A16 16 0 1 1 470 30 Z" fill="#fde047"/>
+          <path d="M270 155 Q300 95 330 155 Z" fill="#f97316"/>
+          <path d="M284 155 Q300 115 316 155 Z" fill="#fde047"/>
+          <rect x="260" y="153" width="80" height="10" rx="5" fill="#78350f"/>
+        </svg>`,
+        yadvashem: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gYad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gYad)"/>
+          <polygon points="150,180 280,45 320,45 450,180" fill="#94a3b8" opacity="0.28"/>
+          <circle cx="300" cy="115" r="14" fill="#f97316"/>
+          <path d="M292 115 Q300 85 308 115 Z" fill="#fde047"/>
+          <rect x="285" y="128" width="30" height="42" rx="4" fill="#e2e8f0" opacity="0.45"/>
+        </svg>`,
+        herzl: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gHer" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0f4c81"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gHer)"/>
+          <path d="M0 140 Q180 95 360 130 T600 115 L600 180 L0 180 Z" fill="#15803d"/>
+          <rect x="240" y="102" width="120" height="44" rx="4" fill="#e2e8f0"/>
+          <rect x="295" y="42" width="4" height="60" fill="#f8fafc"/>
+          <rect x="299" y="44" width="48" height="30" fill="#ffffff"/>
+          <rect x="299" y="49" width="48" height="5" fill="#1d4ed8"/>
+          <rect x="299" y="64" width="48" height="5" fill="#1d4ed8"/>
+        </svg>`,
+        knesset: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gKne" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e40af"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gKne)"/>
+          <rect x="130" y="68" width="340" height="14" rx="3" fill="#e2e8f0"/>
+          <rect x="150" y="82" width="300" height="72" fill="#cbd5e1"/>
+          <rect x="170" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="210" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="250" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="292" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="334" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="374" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="414" y="86" width="16" height="64" fill="#475569"/>
+          <rect x="0" y="154" width="600" height="26" fill="#334155"/>
+        </svg>`,
+        shuk: `<svg viewBox="0 0 600 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gShu" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/></linearGradient></defs>
+          <rect width="600" height="180" fill="url(#gShu)"/>
+          <path d="M120 75 L480 75 L500 105 L100 105 Z" fill="#fef3c7" opacity="0.25"/>
+          <circle cx="220" cy="128" r="22" fill="#fbbf24"/>
+          <circle cx="275" cy="125" r="25" fill="#f59e0b"/>
+          <circle cx="330" cy="128" r="22" fill="#d97706"/>
+          <rect x="380" y="102" width="44" height="42" rx="6" fill="#f8fafc"/>
+          <path d="M424 110 Q440 110 440 122 Q440 134 424 134" fill="none" stroke="#f8fafc" stroke-width="5"/>
+          <path d="M392 94 Q396 80 392 70 M406 94 Q410 80 406 70" stroke="#fde68a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>`
+      };
+      return arts[art] || arts.bus;
+    }
 
     const JERUSALEM_SEMINAR_QUIZZES = [
       {
@@ -2695,6 +2946,22 @@
       }
     ];
 
+    function setSeminarStop(idx) {
+      const total = JERUSALEM_SEMINAR_STOPS.length;
+      seminarActiveStopIdx = Math.max(0, Math.min(total - 1, Number(idx) || 0));
+      render();
+    }
+
+    function handleSeminarSwipeEnd(endX) {
+      const diff = endX - seminarTouchStartX;
+      if (Math.abs(diff) < 45) return;
+      if (diff > 0) {
+        setSeminarStop(seminarActiveStopIdx + 1);
+      } else {
+        setSeminarStop(seminarActiveStopIdx - 1);
+      }
+    }
+
     async function saveSeminarStudentUpdate(st) {
       if (isFirebaseConfigured && fbDb && currentAuthUser?.mode === 'firebase') {
         try {
@@ -2717,7 +2984,7 @@
     async function toggleSeminarRsvp(studentId) {
       const st = getStudentById(studentId);
       if (!st) return;
-      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
       if (st.seminarTrip.rsvp) return showToast('כבר נרשמת לסמינר ירושלים! 🎉', 'info');
       st.seminarTrip.rsvp = true;
       st.seminarTrip.rsvpAt = new Date().toISOString();
@@ -2729,11 +2996,47 @@
       }
     }
 
+    async function toggleSeminarChecklistItem(studentId, itemId) {
+      const st = getStudentById(studentId);
+      if (!st) return;
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
+      if (!st.seminarTrip.checklist) st.seminarTrip.checklist = {};
+      st.seminarTrip.checklist[itemId] = !st.seminarTrip.checklist[itemId];
+      const allDone = JERUSALEM_PACKING_ITEMS.every(p => st.seminarTrip.checklist[p.id]);
+      let gotBonus = false;
+      if (allDone && !st.seminarTrip.checklistBonus) {
+        st.seminarTrip.checklistBonus = true;
+        st.points = (st.points || 0) + 5;
+        gotBonus = true;
+      }
+      const ok = await saveSeminarStudentUpdate(st);
+      if (ok) {
+        render();
+        if (gotBonus) showToast('ארזת הכול! קיבלת +5 נק׳ בונוס על מוכנות למסע 🎒✨', 'success');
+      }
+    }
+
+    async function checkinSeminarStop(studentId, stopId) {
+      const st = getStudentById(studentId);
+      const stop = JERUSALEM_SEMINAR_STOPS.find(s => s.id === stopId);
+      if (!st || !stop) return;
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
+      if (!st.seminarTrip.checkins) st.seminarTrip.checkins = {};
+      if (st.seminarTrip.checkins[stopId]) return;
+      st.seminarTrip.checkins[stopId] = true;
+      st.points = (st.points || 0) + 5;
+      const ok = await saveSeminarStudentUpdate(st);
+      if (ok) {
+        render();
+        showToast(`צ׳ק-אין ב"${stop.shortTitle}"! (+5 נקודות) 📍🏆`, 'success');
+      }
+    }
+
     async function answerSeminarQuiz(studentId, quizId, optionIdx) {
       const st = getStudentById(studentId);
       const q = JERUSALEM_SEMINAR_QUIZZES.find(item => item.id === quizId);
       if (!st || !q) return;
-      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
       if (!st.seminarTrip.answered) st.seminarTrip.answered = {};
       if (st.seminarTrip.answered[quizId]) return;
 
@@ -2755,7 +3058,7 @@
       if (!st || !input) return;
       const text = input.value.trim();
       if (!text) return showToast('כתוב/י משפט קצר לסיכום לפני השמירה', 'warning');
-      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, reflection: '' };
+      if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
       const firstTime = !st.seminarTrip.reflection;
       st.seminarTrip.reflection = text;
       if (firstTime) {
@@ -2768,27 +3071,136 @@
       }
     }
 
+    function renderSeminarQuizCardInline(studentId, quizId, answered) {
+      const q = JERUSALEM_SEMINAR_QUIZZES.find(item => item.id === quizId);
+      if (!q) return '';
+      const isDone = !!answered[q.id];
+      return `
+        <div style="margin-top:12px;border:1.5px solid ${isDone ? '#10b981' : '#f59e0b'};background:${isDone ? '#ecfdf5' : '#fffbeb'};border-radius:12px;padding:13px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="badge badge-neutral">🧩 חידת התחנה · ${q.subjectTag}</span>
+            <span class="badge ${isDone ? 'badge-success' : 'badge-warning'}">${isDone ? '✓ הושלם' : `+${q.points} נק׳`}</span>
+          </div>
+          <div style="font-weight:800;font-size:0.95rem;color:var(--text);">${q.question}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${q.options.map((opt, oi) => {
+              const isCorrect = isDone && oi === q.correctIdx;
+              return `
+                <button type="button" class="btn btn-sm ${isCorrect ? 'btn-success' : 'btn-outline'}" style="justify-content:flex-start;text-align:right;white-space:normal;background:${isCorrect ? '' : '#fff'};" ${isDone ? 'disabled' : ''} onclick="answerSeminarQuiz('${studentId}', '${q.id}', ${oi})">
+                  ${isCorrect ? '✓ ' : ''}${opt}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderJerusalemSeminarSection(student) {
-      const trip = student.seminarTrip || { rsvp: false, answered: {}, reflection: '' };
+      const trip = student.seminarTrip || { rsvp: false, answered: {}, checkins: {}, checklist: {}, reflection: '' };
       const answered = trip.answered || {};
-      const doneCount = Object.keys(answered).filter(k => answered[k]).length;
-      const totalQ = JERUSALEM_SEMINAR_QUIZZES.length;
+      const checkins = trip.checkins || {};
+      const checklist = trip.checklist || {};
+      const totalStops = JERUSALEM_SEMINAR_STOPS.length;
+      const stopIdx = Math.max(0, Math.min(totalStops - 1, seminarActiveStopIdx));
+      const stop = JERUSALEM_SEMINAR_STOPS[stopIdx];
+      const isCheckedIn = !!checkins[stop.id];
+      const checkedCount = Object.keys(checkins).filter(k => checkins[k]).length;
+      const doneQuizCount = Object.keys(answered).filter(k => answered[k]).length;
+      const packedCount = JERUSALEM_PACKING_ITEMS.filter(p => checklist[p.id]).length;
 
       return `
-        <div style="display:flex;flex-direction:column;gap:18px;">
+        <div style="display:flex;flex-direction:column;gap:16px;">
           <section class="card" style="background:linear-gradient(135deg,#fffbeb,#eff6ff);border:2px solid #f59e0b;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <div>
-                <h2 class="card-title" style="color:#92400e;font-size:1.25rem;">🗺️ הסמינר היהודי: מצפת לירושלים (6–7 בינואר)</h2>
-                <p style="font-size:0.9rem;color:#78350f;margin-top:4px;">
-                  מסע לימודי להשלמת תלקיטים בהיסטוריה וספרות (12 שנו"ל), עם תחנות שטח, חידות וצבירת נקודות לפודיום!
+                <h2 class="card-title" style="color:#92400e;font-size:1.2rem;">🗺️ המסע שלנו: מצפת לירושלים (6–7 בינואר)</h2>
+                <p style="font-size:0.88rem;color:#78350f;margin-top:4px;">
+                  החליקו או דפדפו בין התחנות, ראו מה מחכה בכל מקום, אספו חותמות ונקודות לפודיום!
                 </p>
               </div>
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <div>
                 ${trip.rsvp
-                  ? `<span class="badge badge-success" style="font-size:0.95rem;padding:8px 14px;">✓ נרשמת לסמינר! נתראה באוטובוס 🚌</span>`
-                  : `<button class="btn btn-primary" style="font-weight:800;box-shadow:0 4px 12px rgba(15,76,129,0.25);" onclick="toggleSeminarRsvp('${student.id}')">✋ אני מגיע/ה לסמינר! (+10 נק׳)</button>`
+                  ? `<span class="badge badge-success" style="font-size:0.92rem;padding:8px 14px;">✓ נרשמת לסמינר! נתראה באוטובוס 🚌</span>`
+                  : `<button class="btn btn-primary" style="font-weight:800;" onclick="toggleSeminarRsvp('${student.id}')">✋ אני מגיע/ה לסמינר! (+10 נק׳)</button>`
                 }
+              </div>
+            </div>
+          </section>
+
+          <section class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm ${stop.day === 1 ? 'btn-primary' : 'btn-outline'}" onclick="setSeminarStop(0)">יום רביעי (6.1)</button>
+                <button class="btn btn-sm ${stop.day === 2 ? 'btn-primary' : 'btn-outline'}" onclick="setSeminarStop(6)">יום חמישי (7.1)</button>
+              </div>
+              <span class="badge badge-primary tabular">תחנה ${stopIdx + 1} מתוך ${totalStops} · צ׳ק-אין: ${checkedCount}/${totalStops}</span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:6px;overflow-x:auto;padding:6px 2px 10px;-webkit-overflow-scrolling:touch;">
+              ${JERUSALEM_SEMINAR_STOPS.map((s, idx) => {
+                const active = idx === stopIdx;
+                const done = !!checkins[s.id];
+                return `
+                  <button type="button" onclick="setSeminarStop(${idx})" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;border-radius:12px;border:2px solid ${active ? 'var(--primary)' : (done ? '#10b981' : 'var(--border)')};background:${active ? '#eff6ff' : (done ? '#ecfdf5' : '#fff')};cursor:pointer;min-width:74px;">
+                    <span style="font-size:1.3rem;line-height:1;">${done ? '✅' : s.emoji}</span>
+                    <span style="font-size:0.74rem;font-weight:${active ? '800' : '600'};color:${active ? 'var(--primary)' : 'var(--text-secondary)'};white-space:nowrap;">${idx + 1}. ${s.shortTitle}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div ontouchstart="seminarTouchStartX=event.changedTouches[0].screenX" ontouchend="handleSeminarSwipeEnd(event.changedTouches[0].screenX)" style="border:1.5px solid var(--border-strong);border-radius:16px;overflow:hidden;background:#fff;box-shadow:var(--shadow-sm);">
+              <div style="position:relative;height:175px;overflow:hidden;background:#0f172a;">
+                ${renderSeminarStationSvg(stop.art)}
+                <div style="position:absolute;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="badge" style="background:rgba(15,23,42,0.82);color:#fff;font-weight:700;">🕒 ${stop.dayLabel} · ${stop.time}</span>
+                  ${isCheckedIn ? `<span class="badge badge-success">✓ הייתי כאן</span>` : ''}
+                </div>
+                <a href="${stop.mapUrl}" target="_blank" rel="noopener" style="position:absolute;bottom:10px;left:10px;background:rgba(255,255,255,0.92);color:#0f4c81;padding:5px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;text-decoration:none;box-shadow:var(--shadow-sm);">
+                  📍 מפה וניווט
+                </a>
+              </div>
+
+              <div style="padding:16px;">
+                <div style="font-size:0.8rem;font-weight:700;color:var(--primary);margin-bottom:4px;">📍 ${stop.location}</div>
+                <h3 style="font-size:1.18rem;font-weight:800;color:var(--text);margin-bottom:8px;">${stop.emoji} ${stop.title}</h3>
+                <p style="font-size:0.94rem;color:var(--text-secondary);line-height:1.55;margin-bottom:12px;">${stop.summary}</p>
+
+                <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;">
+                  ${stop.highlights.map(h => `
+                    <div style="display:flex;align-items:center;gap:8px;font-size:0.86rem;color:var(--text);background:#f8fafc;padding:7px 10px;border-radius:8px;border:1px solid var(--border);">
+                      <span style="color:var(--teal);font-weight:800;">✦</span>
+                      <span>${h}</span>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  ${isCheckedIn
+                    ? `<span class="badge badge-success" style="padding:8px 12px;">✓ חותמת תחנה נאספה (+5 נק׳)</span>`
+                    : `<button class="btn btn-teal btn-sm" onclick="checkinSeminarStop('${student.id}', '${stop.id}')">📍 הגעתי לתחנה! (+5 נק׳)</button>`
+                  }
+                </div>
+
+                ${stop.quizId ? renderSeminarQuizCardInline(student.id, stop.quizId, answered) : ''}
+                ${stop.quizId2 ? renderSeminarQuizCardInline(student.id, stop.quizId2, answered) : ''}
+
+                ${stop.isFinalReflection ? `
+                  <div style="margin-top:14px;padding:13px;border-radius:12px;background:#f0fdf4;border:1.5px solid #86efac;">
+                    <label class="form-label" style="color:#166534;">✍️ סיכום המסע (+10 נק׳): מה הרגע שהכי נגע בך?</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <input type="text" id="seminarReflectionInput" class="form-input" style="flex:1;min-width:180px;" value="${(trip.reflection || '').replace(/"/g, '&quot;')}" placeholder="למשל: התפילה בכותל, הר הרצל, הרובע..." />
+                      <button class="btn btn-teal" onclick="saveSeminarReflection('${student.id}')">💾 שמור</button>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+                  <button class="btn btn-outline btn-sm" ${stopIdx === 0 ? 'disabled' : ''} onclick="setSeminarStop(${stopIdx - 1})">→ התחנה הקודמת</button>
+                  <span style="font-size:0.8rem;color:var(--text-muted);" class="tabular">${stopIdx + 1} / ${totalStops}</span>
+                  <button class="btn btn-primary btn-sm" ${stopIdx === totalStops - 1 ? 'disabled' : ''} onclick="setSeminarStop(${stopIdx + 1})">התחנה הבאה ←</button>
+                </div>
               </div>
             </div>
           </section>
@@ -2796,64 +3208,30 @@
           <section class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">🧩 חידון ומשימות הסמינר (${doneCount}/${totalQ} הושלמו)</h3>
-                <p style="font-size:0.84rem;color:var(--text-muted);">ענה/י על השאלות בכל תחנה בסיור וצבור/י נקודות ישירות לפודיום!</p>
+                <h3 class="card-title">🎒 צ׳ק-ליסט יציאה ("ארזתי לבד")</h3>
+                <p style="font-size:0.84rem;color:var(--text-muted);">סמנו כל פריט שארזתם — השלמת הרשימה מזכה ב-5 נקודות בונוס!</p>
               </div>
-              <span class="badge ${doneCount === totalQ ? 'badge-success' : 'badge-primary'} tabular">${doneCount} / ${totalQ}</span>
+              <span class="badge ${packedCount === JERUSALEM_PACKING_ITEMS.length ? 'badge-success' : 'badge-warning'} tabular">${packedCount} / ${JERUSALEM_PACKING_ITEMS.length}</span>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;">
-              ${JERUSALEM_SEMINAR_QUIZZES.map((q, idx) => {
-                const isDone = !!answered[q.id];
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">
+              ${JERUSALEM_PACKING_ITEMS.map(item => {
+                const checked = !!checklist[item.id];
                 return `
-                  <div style="border:1.5px solid ${isDone ? '#10b981' : 'var(--border)'};background:${isDone ? '#ecfdf5' : '#fff'};border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <span class="badge badge-neutral">${idx + 1}. ${q.station}</span>
-                      <span class="badge ${isDone ? 'badge-success' : 'badge-warning'}">${isDone ? '✓ הושלם' : `+${q.points} נק׳`}</span>
-                    </div>
-                    <div style="font-size:0.78rem;color:var(--primary);font-weight:700;">📘 ${q.subjectTag}</div>
-                    <div style="font-weight:700;font-size:0.95rem;color:var(--text);">${q.question}</div>
-                    <div style="display:flex;flex-direction:column;gap:6px;">
-                      ${q.options.map((opt, oi) => {
-                        const isCorrect = isDone && oi === q.correctIdx;
-                        return `
-                          <button type="button" class="btn btn-sm ${isCorrect ? 'btn-success' : 'btn-outline'}" style="justify-content:flex-start;text-align:right;white-space:normal;" ${isDone ? 'disabled' : ''} onclick="answerSeminarQuiz('${student.id}', '${q.id}', ${oi})">
-                            ${isCorrect ? '✓ ' : ''}${opt}
-                          </button>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
+                  <button type="button" onclick="toggleSeminarChecklistItem('${student.id}', '${item.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid ${checked ? '#10b981' : 'var(--border)'};background:${checked ? '#ecfdf5' : '#fff'};cursor:pointer;text-align:right;font-family:inherit;font-size:0.9rem;font-weight:700;color:var(--text);">
+                    <span>${checked ? '✅' : '⬜'}</span>
+                    <span>${item.icon} ${item.label}</span>
+                  </button>
                 `;
               }).join('')}
             </div>
-
-            <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
-              <label class="form-label">✍️ רפלקציה לסיכום הסמינר (+10 נק׳): מה הרגע שהכי נגע בך במסע?</label>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <input type="text" id="seminarReflectionInput" class="form-input" style="flex:1;min-width:220px;" value="${(trip.reflection || '').replace(/"/g, '&quot;')}" placeholder="למשל: התפילה בכותל, הביקור בהר הרצל, משחק המשימות ברובע..." />
-                <button class="btn btn-teal" onclick="saveSeminarReflection('${student.id}')">💾 שמור סיכום</button>
-              </div>
-            </div>
           </section>
 
-          <div class="grid-2">
-            ${JERUSALEM_SEMINAR_DAYS.map(day => `
-              <section class="card">
-                <h3 class="card-title" style="margin-bottom:12px;color:var(--primary);">${day.dayTitle}</h3>
-                <div style="display:flex;flex-direction:column;gap:10px;">
-                  ${day.stops.map(stop => `
-                    <div style="display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);">
-                      <span class="badge badge-primary tabular" style="flex-shrink:0;">${stop.time}</span>
-                      <div>
-                        <div style="font-weight:700;font-size:0.92rem;">${stop.title}</div>
-                        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">${stop.desc}</div>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              </section>
-            `).join('')}
-          </div>
+          <section class="card" style="background:var(--surface-muted);">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <span style="font-weight:700;font-size:0.92rem;">🧩 התקדמות בחידות הסמינר: <strong class="tabular">${doneQuizCount} / ${JERUSALEM_SEMINAR_QUIZZES.length}</strong></span>
+              <span style="font-size:0.82rem;color:var(--text-muted);">החידות נמצאות בתוך תחנות 3 (עיר דוד), 5 (הרובע), 8 (הר הרצל) ו-9 (הכנסת)</span>
+            </div>
+          </section>
         </div>
       `;
     }
