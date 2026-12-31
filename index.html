@@ -5763,34 +5763,13 @@
               <div style="width:60px;height:60px;border-radius:16px;background:var(--primary);color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">היל״ה</div>
               <h1 style="font-size:1.45rem;font-weight:800;margin-bottom:6px;">פורטל התקדמות תלמידים</h1>
               <p style="font-size:0.92rem;color:var(--text-muted);">
-                🔒 הגישה למערכת נעולה ומותרת למשתמשים מורשים בלבד (תלמידים, מורים והנהלה).
+                כניסה מהירה ומאובטחת עם חשבון Google — רישום אוטומטי לתלמידים ולסמינר ירושלים 🎒
               </p>
             </div>
 
-            <button class="btn btn-primary" style="width:100%;margin-bottom:14px;font-weight:700;padding:13px;font-size:1rem;" onclick="loginWithGoogle()">
+            <button class="btn btn-primary" style="width:100%;margin-bottom:8px;font-weight:700;padding:14px;font-size:1.02rem;" onclick="loginWithGoogle()">
               <span style="font-size:1.15rem;font-weight:800;margin-left:6px;">G</span> התחברות מהירה באמצעות Google
             </button>
-
-            <p style="font-size:0.82rem;color:var(--text-muted);text-align:center;margin-bottom:14px;">
-              קיבלת קוד הפעלה בן 4 ספרות? לחץ למעלה על <strong>התחברות באמצעות Google</strong> — הקוד יתבקש במסך הבא.
-            </p>
-
-            <details style="margin-top:8px;border-top:1px solid var(--border);padding-top:12px;">
-              <summary style="cursor:pointer;font-size:0.84rem;color:var(--text-muted);text-align:center;list-style:none;">
-                כניסה עם שם משתמש וסיסמה (לבעלי סיסמה בלבד) ▾
-              </summary>
-              <form style="margin-top:12px;" onsubmit="event.preventDefault(); loginWithCredentials('gateUsername', 'gatePassword');">
-                <div class="form-group">
-                  <label class="form-label" for="gateUsername">שם משתמש או אימייל</label>
-                  <input type="text" class="form-input" id="gateUsername" autocomplete="username" placeholder="הזן אימייל או שם משתמש" />
-                </div>
-                <div class="form-group" style="margin-bottom:14px;">
-                  <label class="form-label" for="gatePassword">סיסמה</label>
-                  <input type="password" class="form-input" id="gatePassword" autocomplete="current-password" placeholder="הזן סיסמה" />
-                </div>
-                <button type="submit" class="btn btn-outline" style="width:100%;padding:10px;font-weight:700;">🔐 התחבר עם סיסמה</button>
-              </form>
-            </details>
           </div>
         </div>
       `;
