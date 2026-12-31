@@ -2985,14 +2985,14 @@
       const st = getStudentById(studentId);
       if (!st) return;
       if (!st.seminarTrip) st.seminarTrip = { rsvp: false, answered: {}, checkins: {}, checklist: {}, checklistBonus: false, reflection: '' };
-      if (st.seminarTrip.rsvp) return showToast('כבר נרשמת לסמינר ירושלים! 🎉', 'info');
+      if (st.seminarTrip.rsvp) return showToast('כבר נרשמת להסמינר היהודי שלי! 🎉', 'info');
       st.seminarTrip.rsvp = true;
       st.seminarTrip.rsvpAt = new Date().toISOString();
       st.points = (st.points || 0) + 10;
       const ok = await saveSeminarStudentUpdate(st);
       if (ok) {
         render();
-        showToast('נרשמת לסמינר ירושלים! קיבלת +10 נקודות בונוס 🎒🏆', 'success');
+        showToast('נרשמת להסמינר היהודי שלי! קיבלת +10 נקודות בונוס 🎒🏆', 'success');
       }
     }
 
@@ -3114,7 +3114,7 @@
           <section class="card" style="background:linear-gradient(135deg,#fffbeb,#eff6ff);border:2px solid #f59e0b;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <div>
-                <h2 class="card-title" style="color:#92400e;font-size:1.2rem;">🗺️ המסע שלנו: מצפת לירושלים (6–7 בינואר)</h2>
+                <h2 class="card-title" style="color:#92400e;font-size:1.2rem;">🗺️ הסמינר היהודי שלי: צפת ← ירושלים (6–7 בינואר)</h2>
                 <p style="font-size:0.88rem;color:#78350f;margin-top:4px;">
                   החליקו או דפדפו בין התחנות, ראו מה מחכה בכל מקום, אספו חותמות ונקודות לפודיום!
                 </p>
@@ -3242,7 +3242,7 @@
         <section class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">🗺️ מעקב סמינר ירושלים (6–7 בינואר)</h2>
+              <h2 class="card-title">🗺️ מעקב הסמינר היהודי שלי (6–7 בינואר)</h2>
               <p style="font-size:0.86rem;color:var(--text-muted);">רשימת התלמידים שאישרו הגעה לסמינר והתקדמותם במשימות השטח</p>
             </div>
             <span class="badge badge-success tabular">${registered.length} / ${state.students.length} אישרו הגעה</span>
@@ -3368,14 +3368,26 @@
 
         ${renderStudentTodayBanner(student)}
 
+        <section class="card section-gap" style="background:linear-gradient(135deg,#fef3c7,#e0f2fe);border:2px solid #f59e0b;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div style="font-weight:800;font-size:1.05rem;color:#92400e;">🚌 הסמינר היהודי שלי: צפת ← ירושלים (יום רביעי–חמישי, 6–7 בינואר)</div>
+            <div style="font-size:0.86rem;color:#78350f;">אשרו הגעה, צפו במסלול המצויר וענו על חידות השטח כדי לצבור נקודות לפודיום!</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${!(student.seminarTrip?.rsvp) ? `<button class="btn btn-primary btn-sm" onclick="toggleSeminarRsvp('${student.id}')">✋ אני מגיע/ה! (+10 נק׳)</button>` : `<span class="badge badge-success">✓ נרשמת לסמינר</span>`}
+            <button class="btn btn-outline btn-sm" style="background:#fff;" onclick="state.studentTab='seminar';saveState();render();">🗺️ כניסה למסלול הסמינר</button>
+          </div>
+        </section>
+
         <section>
           <div class="tabs">
             <button class="tab-btn ${state.studentTab === '12years' ? 'active' : ''}" onclick="state.studentTab='12years';saveState();render();">📘 12 שנות לימוד</button>
             <button class="tab-btn ${state.studentTab === 'bagrut' ? 'active' : ''}" onclick="state.studentTab='bagrut';saveState();render();">📜 בגרויות</button>
+            <button class="tab-btn ${state.studentTab === 'seminar' ? 'active' : ''}" onclick="state.studentTab='seminar';saveState();render();">🗺️ הסמינר היהודי שלי (6–7.1)</button>
             <button class="tab-btn ${state.studentTab === 'galleries' ? 'active' : ''}" onclick="state.studentTab='galleries';saveState();render();">📸 גלריית תמונות (${(state.galleries || []).length})</button>
           </div>
 
-          ${state.studentTab === 'galleries' ? renderGalleryBrowser(false) : tabSubs.length === 0 ? `
+          ${state.studentTab === 'seminar' ? renderJerusalemSeminarSection(student) : state.studentTab === 'galleries' ? renderGalleryBrowser(false) : tabSubs.length === 0 ? `
             <div class="card empty-state">אין מקצועות משויכים במסלול זה עדיין.</div>
           ` : `
             <div class="grid-2">
@@ -4612,7 +4624,7 @@
           <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" onclick="state.adminTab='users';saveState();render();">👥 משתמשים ואישורים ${pendingCount ? `(${pendingCount} ממתינים)` : ''}</button>
           <button class="tab-btn ${state.adminTab === 'notes' ? 'active' : ''}" onclick="state.adminTab='notes';saveState();render();">💬 יומן הערות ותחושות</button>
           <button class="tab-btn ${state.adminTab === 'galleries' ? 'active' : ''}" onclick="state.adminTab='galleries';saveState();render();">📸 גלריות ותמונות</button>
-          <button class="tab-btn ${state.adminTab === 'seminar' ? 'active' : ''}" onclick="state.adminTab='seminar';saveState();render();">🗺️ סמינר ירושלים</button>
+          <button class="tab-btn ${state.adminTab === 'seminar' ? 'active' : ''}" onclick="state.adminTab='seminar';saveState();render();">🗺️ הסמינר היהודי שלי</button>
           <button class="tab-btn ${state.adminTab === 'points' ? 'active' : ''}" onclick="state.adminTab='points';saveState();render();">⚙️ מנוע נקודות ופרסים</button>
         </div>
 
@@ -6253,7 +6265,7 @@
               <div style="width:60px;height:60px;border-radius:16px;background:var(--primary);color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">היל״ה</div>
               <h1 style="font-size:1.45rem;font-weight:800;margin-bottom:6px;">פורטל התקדמות תלמידים</h1>
               <p style="font-size:0.92rem;color:var(--text-muted);">
-                כניסה מהירה ומאובטחת עם חשבון Google — רישום אוטומטי לתלמידים ולסמינר ירושלים 🎒
+                כניסה מהירה ומאובטחת עם חשבון Google — רישום אוטומטי לתלמידים ולהסמינר היהודי שלי 🎒
               </p>
             </div>
 
